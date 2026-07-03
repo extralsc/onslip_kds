@@ -3,3 +3,4 @@ export { KitchenEngine } from './engine.js';
 export * from './config/schema.js';
 export * from './config/resolve.js';
 export * from './onslip/journal.js';
+export * from './onslip/order.js';

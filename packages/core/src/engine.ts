@@ -48,6 +48,19 @@ export class KitchenEngine {
     return d;
   }
 
+  /**
+   * Add or update a dish in the catalog. Production is dynamic — products appear
+   * as orders arrive — so the API upserts each resolved dish before ingesting an
+   * order. Purely additive; it does not affect replan semantics.
+   */
+  upsertDish(dish: Dish): void {
+    this.dishes.set(dish.id, dish);
+  }
+
+  hasDish(id: string): boolean {
+    return this.dishes.has(id);
+  }
+
   private log(line: string): void {
     this.options.log?.(line);
   }
