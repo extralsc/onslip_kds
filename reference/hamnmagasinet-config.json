@@ -1,0 +1,170 @@
+{
+  "restaurang": "Hamnmagasinet",
+  "kassa": {
+    "leverantor": "onslip",
+    "orgnr": "559193-1976",
+    "klienter": [
+      "0001",
+      "0002"
+    ]
+  },
+  "regler": {
+    "maxVantetidMin": 20,
+    "batchFonsterMin": 4,
+    "maxGlappMin": 3,
+    "bordsvakt": {
+      "mjuktLarmMin": 25,
+      "skarptLarmMin": 40
+    },
+    "rusningslage": {
+      "aktiverasVidKoRatter": 25,
+      "hojBatchFonsterTillMin": 6
+    }
+  },
+  "stationer": [
+    {
+      "id": "stenugn",
+      "namn": "Stenugnen",
+      "kapacitet": 4,
+      "skarm": "padda-pizza"
+    },
+    {
+      "id": "stekyta",
+      "namn": "Stekytan",
+      "kapacitet": 5,
+      "skarm": "padda-grill"
+    },
+    {
+      "id": "pasta",
+      "namn": "Pastastation",
+      "kapacitet": 3,
+      "skarm": "padda-grill"
+    },
+    {
+      "id": "kallkok",
+      "namn": "Kallköket",
+      "kapacitet": 4,
+      "skarm": "padda-kallkok"
+    },
+    {
+      "id": "bar",
+      "namn": "Baren",
+      "utanforKoksplanering": true,
+      "skarm": "bar"
+    }
+  ],
+  "kategorier": {
+    "11": {
+      "namn": "Pizzor",
+      "station": "stenugn",
+      "tidMin": 5,
+      "batch": false,
+      "hallerVarmMin": 5
+    },
+    "23": {
+      "namn": "Pizzor special",
+      "station": "stenugn",
+      "tidMin": 6,
+      "batch": false,
+      "hallerVarmMin": 5
+    },
+    "28": {
+      "namn": "Burgare",
+      "station": "stekyta",
+      "tidMin": 7,
+      "batch": true,
+      "maxBatch": 5,
+      "hallerVarmMin": 3
+    },
+    "10": {
+      "namn": "Varmrätter",
+      "station": "pasta",
+      "tidMin": 6,
+      "batch": true,
+      "maxBatch": 3,
+      "hallerVarmMin": 2
+    },
+    "12": {
+      "namn": "Sallader",
+      "station": "kallkok",
+      "tidMin": 4,
+      "batch": true,
+      "maxBatch": 6,
+      "hallerVarmMin": 10
+    },
+    "9": {
+      "namn": "Förrätter/snacks",
+      "station": "kallkok",
+      "tidMin": 4,
+      "batch": true,
+      "maxBatch": 6,
+      "hallerVarmMin": 10
+    },
+    "13": {
+      "namn": "Barnmeny",
+      "station": "pasta",
+      "tidMin": 5,
+      "batch": true,
+      "maxBatch": 4
+    },
+    "14": {
+      "namn": "Desserter",
+      "station": "kallkok",
+      "tidMin": 3,
+      "batch": true,
+      "maxBatch": 6
+    },
+    "3": {
+      "namn": "Drinkar",
+      "station": "bar"
+    },
+    "5": {
+      "namn": "Cider",
+      "station": "bar"
+    },
+    "15": {
+      "namn": "Öl",
+      "station": "bar"
+    },
+    "16": {
+      "namn": "Alkoholfritt",
+      "station": "bar"
+    },
+    "17": {
+      "namn": "Vin",
+      "station": "bar"
+    }
+  },
+  "produktUndantag": {
+    "Fillet di manzo": {
+      "station": "stekyta",
+      "tidMin": 10,
+      "hallerVarmMin": 2
+    },
+    "Halstrad Lax": {
+      "station": "stekyta",
+      "tidMin": 8,
+      "hallerVarmMin": 2
+    },
+    "Barnburgare": {
+      "station": "stekyta",
+      "tidMin": 5
+    },
+    "Hamnmagasinets bruschetta": {
+      "station": "stenugn",
+      "tidMin": 4
+    },
+    "Nötter": {
+      "station": "kallkok",
+      "tidMin": 1
+    },
+    "Oliver": {
+      "station": "kallkok",
+      "tidMin": 1
+    }
+  },
+  "larandeTider": {
+    "aktiv": true,
+    "kommentar": "Efter varje service justeras tidMin per produkt mot median av faktisk kökstid (KDS-stämplar), viktat per belastningsnivå."
+  }
+}

@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# turbo
+.turbo/
+
+# env
+.env
+.env.*
+!.env.example
+
+# reference example app (kept on disk for reference; has its own git history)
+example/
+
+# provided prototype archive
+*.zip
+*.zip:Zone.Identifier
+*:Zone.Identifier
+
+# tooling / editor
+.serena/
+.claude/
+.DS_Store
+coverage/
+*.log

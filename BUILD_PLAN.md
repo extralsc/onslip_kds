@@ -1,0 +1,119 @@
+# BUILD_PLAN — Onslip KDS (Step 1 of the MVP staircase)
+
+> Shared state for the autonomous build loop. Each iteration: read this file,
+> pick the **next unchecked `[ ]` task**, implement it as one small verified
+> increment, run typecheck/tests, check it off, commit. Keep the repo green.
+>
+> **COMMIT RULE (user):** commit as the user — plain messages, **no
+> `Co-Authored-By` trailer**, no Claude attribution. Use the repo's own git
+> identity.
+
+Source of truth: [`PROJECT.md`](./PROJECT.md). Reference implementation (Swedish,
+do NOT ship): [`reference/`](./reference/) — `kitchen-engine.js` (canonical
+engine, **keep its liveness guard**), `kitchen-real.js` (→ regression test),
+`kitchen-rush.js` (OLD **buggy** engine copy: missing the liveness guard — use
+its *scenario* only, as a 0-livelock test), `hamnmagasinet-config.json` (pilot
+config). Real journal data: [`data/`](./data/) (2 registers, 2026-07-03 Friday).
+
+## Hard rules (from PROJECT.md "Icke-förhandlingsbart")
+1. An order/ticket must **never** disappear — fail-safe before elegance, every layer.
+2. **Liveness before perfect sync** (never lift an item whose start time has arrived).
+3. Screens are **stateless**; server owns truth; Postgres survives a crash.
+4. Runs **without internet** — local network is enough.
+5. Only **configured keywords** are commands; all other freetext = comment.
+6. The engine knows nothing domain-specific — **all of it comes from config**.
+7. **Everything in English.** No Swedish identifiers, comments, or UI strings.
+
+## Stack (confirmed with user)
+Turborepo + pnpm workspaces · TypeScript · **packages/core** pure engine (test-first)
+· **apps/api** Fastify + Socket.IO + Prisma/Postgres · **apps/screens** Next.js kiosk
+(station + pass) · ingest = **poll the Onslip REST API** (`@onslip/onslip-360-node-api`,
+Hawk auth; perms `show-orders`, `show-products`, `show-product-groups`,
+`show-locations`, `use-event-streams`). Journal files = fixtures/regression only.
+
+## Domain vocabulary (Swedish reference → English shipped)
+| reference (SV) | shipped (EN) | | reference (SV) | shipped (EN) |
+|---|---|---|---|---|
+| bong | `Order` (ticket) | | tillagningSek | `prepSeconds` |
+| order_item / rätt | `OrderItem` | | hållerVarm | `holdWarmSeconds` |
+| station | `Station` | | kanBatchas | `canBatch` |
+| passet / expeditör | pass / expo | | mottagen | `receivedAt` |
+| måltid | `mealTime` | | planeradStart | `plannedStart` |
+| batch | `Batch` | | faktiskStart | `actualStart` |
+| bordsvakt | table watch | | faktiskKlar | `actualReady` |
+| bord | `tableNumber` | | komplettKl | `completedAt` |
+| varugrupp | `productGroup` | | kapacitet | `capacity` |
+| kategorier | `categories` | | produktUndantag | `productOverrides` |
+| omappad | `unmapped` | | fallbackStation | `fallbackStation` |
+| utrop (event) | `Callout` | | rusningsläge | `rushMode` |
+| förbeställning | `preorder` | | kommentar | `comment` |
+
+**Status machine** (per item): `WAITING → CALLED → STARTED → READY → SERVED`
+(+ `HELD` for HOLD, + `VOIDED`). Engine methods: `ingestOrder`, `markStarted`,
+`markReady`, `markServed`, `tick`, `replan`, `batchItems`/`formBatch`,
+`applyStationCapacity`, `resyncTableAfterCapacity`, `announce`.
+
+**Rush-mode note:** Step 1 is the *dumb* KDS — announce every item to its station
+immediately on arrival (no backward planning). The full backward-scheduling
+engine is ported + fully tested in `packages/core` now, but the API wires it in
+"dumb" mode for Step 1; Steps 2+ switch on planning.
+
+## Regression targets (kitchen-real.js on Friday data)
+All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 livelocks**
+(assert with tolerance bands, not exact equality).
+
+---
+
+## Checklist
+
+### Phase 0 — Monorepo scaffold
+- [ ] `.gitignore` (node_modules, dist, .next, .turbo, .env*, example/, *.zip, Zone.Identifier)
+- [ ] Root `package.json` (private, pnpm, turbo devdep, scripts: dev/build/test/typecheck/lint)
+- [ ] `pnpm-workspace.yaml` (packages/*, apps/*)
+- [ ] `turbo.json` (build/test/typecheck/dev pipelines)
+- [ ] `tsconfig.base.json` (strict, NodeNext) + `.nvmrc`
+- [ ] `docker-compose.yml` (postgres:16 for local dev)
+- [ ] Root `README.md` (what/how-to-run)
+- [ ] Baseline commit + branch `build/step-1-dumb-kds`
+
+### Phase 1 — packages/core (@kds/core) — pure engine, TEST-FIRST
+- [ ] Package skeleton: `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/index.ts`
+- [ ] Domain types + Zod contracts: `Dish`, `Station`, `Order`, `OrderItem`, `ItemStatus`, `Callout`, `EngineOptions`
+- [ ] Config schema (English) + `resolveDish()` 3-layer lookup (productOverrides → categories[productGroup] → unmapped fallback) — **tests first**
+- [ ] `config/hamnmagasinet.en.json` — English translation of the pilot config + a loader/validator test
+- [ ] **Engine port** from `kitchen-engine.js` → `src/engine.ts` (verbatim semantics, English names, keep liveness guard)
+- [ ] Engine unit tests: meal-time-per-table, backward-plan, batching (deadline + gap guards), capacity queue (deadline-sorted), liveness (rush scenario → 0 livelocks), state machine, batch call-out with table split
+- [ ] Onslip journal adapter `src/onslip/journal.ts`: dedupe double-print (name+items+created≤15s), classify product-name→dish, expand qty, drop bar (`kitchen-printer-3`), void (qty≤0), preorder hold — with tests
+- [ ] **Regression test** `src/onslip/journal.regression.test.ts`: run Friday `data/` through engine, assert targets (all complete, avg ≈9:30, max ≈21m, 0 livelocks)
+- [ ] Onslip REST mapping `src/onslip/order.ts`: live `Order`/order-ticket shape → domain `Order`
+
+### Phase 2 — apps/api (@kds/api) — Fastify + Socket.IO + Prisma/Postgres
+- [ ] Package skeleton + `tsconfig` + env loader (Zod) + `.env.example`
+- [ ] Prisma schema per PROJECT.md datamodel (tables, orders, order_items, dishes, stations, batches, event_log JSONB append-only, config versioned) + initial migration
+- [ ] DB client + repositories (orders, items, event_log append, config)
+- [ ] Config service: load latest config version from DB, seed from `hamnmagasinet.en.json`, live-reload hook
+- [ ] Fastify server + `/health` + graceful shutdown + error handling
+- [ ] Ingestion service (Step-1 dumb mode): normalize order (core adapter) → persist (never-drop, dedupe, `unmapped` flag) → route each item to station → announce immediately
+- [ ] Onslip poller: `@onslip/onslip-360-node-api` client (env Hawk key), poll orders on interval, feed ingestion; **fixture mode** (replay `data/`) when no key configured
+- [ ] Socket.IO: per-station rooms + `pass` room; emit `callout`, `item:status`, `table:complete`; on connect send current snapshot
+- [ ] REST endpoints: `POST /orders` (manual/webhook fallback), `POST /items/:id/start`, `POST /items/:id/ready`, `POST /tables/:table/served`, `GET /stations/:id/state`, `GET /pass/state`
+- [ ] Append to `event_log` on every transition (append-only)
+- [ ] Route + ingestion tests (vitest + light integration)
+
+### Phase 3 — apps/screens (@kds/screens) — Next.js kiosk
+- [ ] Next.js app (App Router) + Socket.IO client lib + env + `.env.example`
+- [ ] Station screen `/station/[stationId]`: sections **IN PROGRESS** (timer+progress+Ready btn) / **FIRE NOW** (Start btn, batch row w/ table split, comments in yellow) / **UPCOMING** (dimmed, start time + reason); ping on new callout; `unmapped` yellow flag; large touch targets; ≤3 semantic colors
+- [ ] Pass view `/pass`: active tickets sorted by wait, status chips, per-table ETA, per-station bottleneck, table-watch alarms up top w/ ack, HELD tickets w/ Fire btn, per-table Served btn
+- [ ] Stateless reconnect: on load/reconnect GET current state; no client-owned state
+
+### Phase 4 — glue / run / verify
+- [ ] Seed script (load English config into DB; optional journal replay demo feed)
+- [ ] Root `docker-compose.prod.yml` (backend + postgres + caddy) — note/deferred if heavy
+- [ ] End-to-end smoke: postgres up → api → screens → replay tickets → see on station → Start/Ready → pass updates
+- [ ] README run instructions (dev + prod)
+- [ ] (optional) CI workflow: typecheck + test
+
+---
+
+## Iteration log (append newest at bottom; keep terse)
+- _init_: plan written; reference files copied to `reference/`; loop scheduled (job 55c21819, every 1m).
