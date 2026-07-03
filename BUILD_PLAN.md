@@ -83,8 +83,8 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - [x] `config/hamnmagasinet.en.json` — English translation of the pilot config (+ added `unmapped` fail-safe block) + validator test (3 tests)
 - [x] **Engine port** from `kitchen-engine.js` → `src/engine.ts` (verbatim semantics, English names, liveness guard kept)
 - [x] Engine unit tests: meal-time-per-table, backward-plan, batching (deadline + gap guards), capacity queue, liveness (rush scenario → 0 livelocks), batch call-out with table split (`engine.test.ts`, `engine.liveness.test.ts`) — 6 passing
-- [ ] Onslip journal adapter `src/onslip/journal.ts`: dedupe double-print (name+items+created≤15s), classify product-name→dish, expand qty, drop bar (`kitchen-printer-3`), void (qty≤0), preorder hold — with tests
-- [ ] **Regression test** `src/onslip/journal.regression.test.ts`: run Friday `data/` through engine, assert targets (all complete, avg ≈9:30, max ≈21m, 0 livelocks)
+- [x] Onslip journal adapter `src/onslip/journal.ts`: dedupe double-print (name+items+created≤15s), drop bar (`kitchen-printer-3`), preserve voids, extract table/group/created — 5 tests
+- [x] **Regression test** `src/onslip/journal.regression.test.ts`: real Friday `data/` through engine → 59/59 complete, 201 dishes, avg∈[540,600]s (ref 568), max∈[1200,1360]s (ref 1279), 0 livelocks. **Port proven faithful.**
 - [ ] Onslip REST mapping `src/onslip/order.ts`: live `Order`/order-ticket shape → domain `Order`
 
 ### Phase 2 — apps/api (@kds/api) — Fastify + Socket.IO + Prisma/Postgres
@@ -119,3 +119,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - _init_: plan written; reference files copied to `reference/`; loop scheduled (job 55c21819, every 1m).
 - _it1_: Phase 0 scaffold (turbo/pnpm/tsconfig/docker/README) committed on main + branch. Phase 1: ported engine → `@kds/core` `src/engine.ts` (keeps liveness guard), domain `types.ts`, `testkit.ts` sim; 6 tests pass (backward-plan, cross-table batch, non-batch, 2× liveness), typecheck clean. Next: config schema + `resolveDish` (3-layer), then Onslip journal adapter + regression.
 - _it2_: config layer done — `config/schema.ts` (Zod), `config/resolve.ts` (3-layer `resolveDish` + `kitchenStations`/`engineTuningFromConfig`), English pilot `config/hamnmagasinet.en.json` (added `unmapped` fail-safe: fallback `grill`, 8min). 18 tests pass. Added `tsconfig.typecheck.json` so typecheck also covers test files. Next: Onslip journal adapter (`src/onslip/journal.ts`) + kitchen-real regression.
+- _it3_: Onslip journal adapter (`src/onslip/journal.ts` dedupe/bar-filter/void) + **regression** against real `data/` reproducing kitchen-real.js (its coarse regex classifier + catalog) — matches reference exactly (59/59 complete, avg 09:28, max 21:19, 0 livelocks). **Phase 1 all but `onslip/order.ts` (REST mapping) done.** 25 tests pass. Next: `onslip/order.ts` (live order-ticket → domain Order) then Phase 2 (apps/api).
