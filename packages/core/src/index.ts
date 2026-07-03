@@ -1,2 +1,4 @@
 export * from './types.js';
 export { KitchenEngine } from './engine.js';
+export * from './config/schema.js';
+export * from './config/resolve.js';
