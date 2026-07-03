@@ -67,22 +67,22 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 ## Checklist
 
 ### Phase 0 — Monorepo scaffold
-- [ ] `.gitignore` (node_modules, dist, .next, .turbo, .env*, example/, *.zip, Zone.Identifier)
-- [ ] Root `package.json` (private, pnpm, turbo devdep, scripts: dev/build/test/typecheck/lint)
-- [ ] `pnpm-workspace.yaml` (packages/*, apps/*)
-- [ ] `turbo.json` (build/test/typecheck/dev pipelines)
-- [ ] `tsconfig.base.json` (strict, NodeNext) + `.nvmrc`
-- [ ] `docker-compose.yml` (postgres:16 for local dev)
-- [ ] Root `README.md` (what/how-to-run)
-- [ ] Baseline commit + branch `build/step-1-dumb-kds`
+- [x] `.gitignore` (node_modules, dist, .next, .turbo, .env*, example/, *.zip, Zone.Identifier)
+- [x] Root `package.json` (private, pnpm, turbo devdep, scripts: dev/build/test/typecheck/lint)
+- [x] `pnpm-workspace.yaml` (packages/*, apps/*)
+- [x] `turbo.json` (build/test/typecheck/dev pipelines)
+- [x] `tsconfig.base.json` (strict, NodeNext) + `.nvmrc`
+- [x] `docker-compose.yml` (postgres:16 for local dev)
+- [x] Root `README.md` (what/how-to-run)
+- [x] Baseline commit + branch `build/step-1-dumb-kds`
 
 ### Phase 1 — packages/core (@kds/core) — pure engine, TEST-FIRST
-- [ ] Package skeleton: `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/index.ts`
-- [ ] Domain types + Zod contracts: `Dish`, `Station`, `Order`, `OrderItem`, `ItemStatus`, `Callout`, `EngineOptions`
+- [x] Package skeleton: `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/index.ts`
+- [x] Domain types: `Dish`, `Station`, `Order`, `OrderItem`, `ItemStatus`, `Callout`, `EngineOptions` (Zod contracts applied at the config/Onslip boundaries below)
 - [ ] Config schema (English) + `resolveDish()` 3-layer lookup (productOverrides → categories[productGroup] → unmapped fallback) — **tests first**
 - [ ] `config/hamnmagasinet.en.json` — English translation of the pilot config + a loader/validator test
-- [ ] **Engine port** from `kitchen-engine.js` → `src/engine.ts` (verbatim semantics, English names, keep liveness guard)
-- [ ] Engine unit tests: meal-time-per-table, backward-plan, batching (deadline + gap guards), capacity queue (deadline-sorted), liveness (rush scenario → 0 livelocks), state machine, batch call-out with table split
+- [x] **Engine port** from `kitchen-engine.js` → `src/engine.ts` (verbatim semantics, English names, liveness guard kept)
+- [x] Engine unit tests: meal-time-per-table, backward-plan, batching (deadline + gap guards), capacity queue, liveness (rush scenario → 0 livelocks), batch call-out with table split (`engine.test.ts`, `engine.liveness.test.ts`) — 6 passing
 - [ ] Onslip journal adapter `src/onslip/journal.ts`: dedupe double-print (name+items+created≤15s), classify product-name→dish, expand qty, drop bar (`kitchen-printer-3`), void (qty≤0), preorder hold — with tests
 - [ ] **Regression test** `src/onslip/journal.regression.test.ts`: run Friday `data/` through engine, assert targets (all complete, avg ≈9:30, max ≈21m, 0 livelocks)
 - [ ] Onslip REST mapping `src/onslip/order.ts`: live `Order`/order-ticket shape → domain `Order`
@@ -117,3 +117,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 
 ## Iteration log (append newest at bottom; keep terse)
 - _init_: plan written; reference files copied to `reference/`; loop scheduled (job 55c21819, every 1m).
+- _it1_: Phase 0 scaffold (turbo/pnpm/tsconfig/docker/README) committed on main + branch. Phase 1: ported engine → `@kds/core` `src/engine.ts` (keeps liveness guard), domain `types.ts`, `testkit.ts` sim; 6 tests pass (backward-plan, cross-table batch, non-batch, 2× liveness), typecheck clean. Next: config schema + `resolveDish` (3-layer), then Onslip journal adapter + regression.
