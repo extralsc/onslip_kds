@@ -88,11 +88,11 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - [x] Onslip REST mapping `src/onslip/order.ts`: `orderToKitchenTicket` (live order → ticket, table from name/`table:` tag, top-level items) + `ticketToNewOrder` (config resolver → domain order, void/bar dropped, unmapped reported) + `resolvedToDish`; engine `upsertDish` for dynamic catalog — 7 tests. **Phase 1 COMPLETE (32 tests).**
 
 ### Phase 2 — apps/api (@kds/api) — Fastify + Socket.IO + Prisma/Postgres
-- [ ] Package skeleton + `tsconfig` + env loader (Zod) + `.env.example`
+- [x] Package skeleton + `tsconfig` + env loader (Zod `env.ts`, `hasOnslipCredentials` → fixture mode) + `.env.example`
 - [ ] Prisma schema per PROJECT.md datamodel (tables, orders, order_items, dishes, stations, batches, event_log JSONB append-only, config versioned) + initial migration
 - [ ] DB client + repositories (orders, items, event_log append, config)
 - [ ] Config service: load latest config version from DB, seed from `hamnmagasinet.en.json`, live-reload hook
-- [ ] Fastify server + `/health` + graceful shutdown + error handling
+- [x] Fastify server + `/health` + graceful shutdown (SIGINT/SIGTERM) + error/404 handlers (`server.ts` via `buildServer`; boot in `index.ts`) — 4 tests (`inject`)
 - [ ] Ingestion service (Step-1 dumb mode): normalize order (core adapter) → persist (never-drop, dedupe, `unmapped` flag) → route each item to station → announce immediately
 - [ ] Onslip poller: `@onslip/onslip-360-node-api` client (env Hawk key), poll orders on interval, feed ingestion; **fixture mode** (replay `data/`) when no key configured
 - [ ] Socket.IO: per-station rooms + `pass` room; emit `callout`, `item:status`, `table:complete`; on connect send current snapshot
@@ -121,3 +121,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - _it2_: config layer done — `config/schema.ts` (Zod), `config/resolve.ts` (3-layer `resolveDish` + `kitchenStations`/`engineTuningFromConfig`), English pilot `config/hamnmagasinet.en.json` (added `unmapped` fail-safe: fallback `grill`, 8min). 18 tests pass. Added `tsconfig.typecheck.json` so typecheck also covers test files. Next: Onslip journal adapter (`src/onslip/journal.ts`) + kitchen-real regression.
 - _it3_: Onslip journal adapter (`src/onslip/journal.ts` dedupe/bar-filter/void) + **regression** against real `data/` reproducing kitchen-real.js (its coarse regex classifier + catalog) — matches reference exactly (59/59 complete, avg 09:28, max 21:19, 0 livelocks). **Phase 1 all but `onslip/order.ts` (REST mapping) done.** 25 tests pass. Next: `onslip/order.ts` (live order-ticket → domain Order) then Phase 2 (apps/api).
 - _it4_: `src/onslip/order.ts` — `orderToKitchenTicket` (live Onslip order → ticket) + `ticketToNewOrder` (config-resolver production path: void/bar dropped, unmapped reported, qty expanded) + `resolvedToDish`; added engine `upsertDish`/`hasDish` for dynamic catalog. **Phase 1 COMPLETE — 32 tests pass, `@kds/core` builds to dist.** Next: Phase 2 `apps/api` skeleton (Fastify + env loader + Prisma schema per PROJECT.md datamodel).
+- _it5_: Phase 2 start — `apps/api` skeleton (Fastify 5 + `@fastify/cors` + tsx). Zod `env.ts` (fixture mode when no Onslip creds), `buildServer` with `/health` + error/404 handlers, `index.ts` boot with graceful shutdown, `.env.example`. 4 tests (`inject`), typecheck clean. Next: Prisma schema for the PROJECT.md datamodel + initial migration.

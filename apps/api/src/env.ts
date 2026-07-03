@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+/**
+ * Process-wide server config. Per-tenant/live secrets are optional in dev — with
+ * no Onslip key set, the API runs in FIXTURE mode (replaying journal data)
+ * instead of polling the live REST API.
+ */
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(8080),
+  HOST: z.string().default('0.0.0.0'),
+  DATABASE_URL: z.string().default('postgresql://kds:kds@localhost:5432/kds'),
+  /** Comma-separated allowed origins for the kiosk screens; `*` allows all. */
+  CORS_ORIGINS: z.string().default('*'),
+
+  // --- Onslip 360 REST polling (leave unset for fixture mode) ---
+  ONSLIP_API_BASE: z.string().default('https://api.onslip360.com/v1/'),
+  ONSLIP_REALM: z.string().optional(),
+  ONSLIP_KEY_ID: z.string().optional(),
+  ONSLIP_KEY_SECRET: z.string().optional(),
+  ONSLIP_POLL_SECONDS: z.coerce.number().int().positive().default(5),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  return EnvSchema.parse(source);
+}
+
+/** Whether live Onslip polling is configured (else: fixture mode). */
+export function hasOnslipCredentials(env: Env): boolean {
+  return Boolean(env.ONSLIP_REALM && env.ONSLIP_KEY_ID && env.ONSLIP_KEY_SECRET);
+}
+
+export const env = loadEnv();
