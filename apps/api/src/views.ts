@@ -12,6 +12,8 @@ export interface ItemView {
   dishName: string;
   stationId: string;
   status: ItemStatus;
+  /** Cook time in seconds — lets the station show a progress bar. */
+  prepSeconds: number;
   comment: string | null;
   unmapped: boolean;
   actualStart: string | null;
@@ -27,6 +29,7 @@ export function itemView(item: ItemRecord): ItemView {
     dishName: item.dish.name,
     stationId: item.stationId,
     status: item.status,
+    prepSeconds: item.dish.prepSeconds,
     comment: item.comment,
     unmapped: item.unmapped,
     actualStart: item.actualStart?.toISOString() ?? null,

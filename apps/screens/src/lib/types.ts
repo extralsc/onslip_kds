@@ -17,6 +17,7 @@ export interface ItemView {
   dishName: string;
   stationId: string;
   status: ItemStatus;
+  prepSeconds: number;
   comment: string | null;
   unmapped: boolean;
   actualStart: string | null;
