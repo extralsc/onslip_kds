@@ -38,4 +38,9 @@ export function hasOnslipCredentials(env: Env): boolean {
   return Boolean(env.ONSLIP_REALM && env.ONSLIP_KEY_ID && env.ONSLIP_KEY_SECRET);
 }
 
+/** CORS origin config for HTTP + Socket.IO (`*` reflects any origin). */
+export function corsOrigin(env: Env): true | string[] {
+  return env.CORS_ORIGINS === '*' ? true : env.CORS_ORIGINS.split(',').map((s) => s.trim());
+}
+
 export const env = loadEnv();

@@ -1,6 +1,6 @@
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
-import type { Env } from './env.js';
+import { corsOrigin, type Env } from './env.js';
 
 /**
  * Build the Fastify app (routes + plugins), without binding a port. Kept
@@ -11,9 +11,7 @@ export function buildServer(env: Env): FastifyInstance {
     logger: env.NODE_ENV === 'test' ? false : { level: 'info' },
   });
 
-  app.register(cors, {
-    origin: env.CORS_ORIGINS === '*' ? true : env.CORS_ORIGINS.split(',').map((s) => s.trim()),
-  });
+  app.register(cors, { origin: corsOrigin(env) });
 
   app.get('/health', async () => ({ status: 'ok' }));
 

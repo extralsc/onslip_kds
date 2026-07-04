@@ -1,4 +1,4 @@
-import type { ItemStatus, Prisma } from '@prisma/client';
+import type { ItemStatus, OrderStatus, Prisma } from '@prisma/client';
 import * as repo from './db/repositories.js';
 
 /** An order item joined with its dish + order — what a screen needs to render. */
@@ -37,4 +37,42 @@ export function itemView(item: ItemRecord): ItemView {
 /** Current items on a station screen (called or in progress). */
 export async function stationView(stationId: string): Promise<ItemView[]> {
   return (await repo.listStationItems(stationId)).map(itemView);
+}
+
+export interface PassItemView {
+  id: string;
+  dishId: string;
+  dishName: string;
+  stationId: string;
+  status: ItemStatus;
+  unmapped: boolean;
+  comment: string | null;
+}
+
+export interface PassOrderView {
+  id: string;
+  tableNumber: string;
+  receivedAt: string;
+  status: OrderStatus;
+  items: PassItemView[];
+}
+
+/** All active orders for the pass view, oldest first (longest wait on top). */
+export async function passView(): Promise<PassOrderView[]> {
+  const orders = await repo.listActiveOrders();
+  return orders.map((o) => ({
+    id: o.id,
+    tableNumber: o.tableNumber,
+    receivedAt: o.receivedAt.toISOString(),
+    status: o.status,
+    items: o.items.map((it) => ({
+      id: it.id,
+      dishId: it.dishId,
+      dishName: it.dish.name,
+      stationId: it.stationId,
+      status: it.status,
+      unmapped: it.unmapped,
+      comment: it.comment,
+    })),
+  }));
 }
