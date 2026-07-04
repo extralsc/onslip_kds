@@ -1,4 +1,4 @@
-import type { DishSource, ItemStatus, Prisma } from '@prisma/client';
+import type { DishSource, ItemStatus, OrderStatus, Prisma } from '@prisma/client';
 import { prisma } from './client.js';
 
 // ============================================================
@@ -116,13 +116,32 @@ export async function orderExists(id: string): Promise<boolean> {
   return (await prisma.order.count({ where: { id } })) > 0;
 }
 
-/** All active orders (for the pass view + engine rehydration). */
+/** Orders still on the pass — ACTIVE or COMPLETE (awaiting the Served press). */
 export function listActiveOrders() {
   return prisma.order.findMany({
-    where: { status: 'ACTIVE' },
+    where: { status: { in: ['ACTIVE', 'COMPLETE'] } },
     include: { items: { include: { dish: true } } },
     orderBy: { receivedAt: 'asc' },
   });
+}
+
+/** Orders for a table still on the pass (for the Served action). */
+export function listOrdersByTable(tableNumber: string) {
+  return prisma.order.findMany({
+    where: { tableNumber, status: { in: ['ACTIVE', 'COMPLETE'] } },
+    include: { items: true },
+  });
+}
+
+export function setOrderStatus(id: string, status: OrderStatus, completedAt?: Date) {
+  return prisma.order.update({
+    where: { id },
+    data: { status, ...(completedAt ? { completedAt } : {}) },
+  });
+}
+
+export function markOrderItemsServed(orderId: string) {
+  return prisma.orderItem.updateMany({ where: { orderId }, data: { status: 'SERVED' } });
 }
 
 export function getOrder(id: string) {

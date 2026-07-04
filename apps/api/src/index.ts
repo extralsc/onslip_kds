@@ -3,14 +3,18 @@ import { buildServer } from './server.js';
 import { prisma } from './db/client.js';
 import { ConfigService } from './config/config-service.js';
 import { IngestionService } from './services/ingestion-service.js';
+import { StatusService } from './services/status-service.js';
 import { createOrderSource } from './services/order-source.js';
 import { Poller } from './services/poller.js';
 import { attachRealtime } from './realtime/socket.js';
+import { registerApiRoutes } from './http/routes.js';
 
 const app = buildServer(env);
 const broadcaster = attachRealtime(app, env);
 const config = new ConfigService();
 const ingestion = new IngestionService(config, broadcaster);
+const status = new StatusService(broadcaster);
+registerApiRoutes(app, { ingestion, status });
 const { source, mode } = createOrderSource(env);
 const poller = new Poller(source, ingestion, env.ONSLIP_POLL_SECONDS * 1000, (result) => {
   if (result.ingested) app.log.info({ ...result, mode }, 'polled orders');
