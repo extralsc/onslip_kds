@@ -107,7 +107,7 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - [x] Stateless reconnect: both screens GET current state on mount + the server pushes a fresh snapshot on every socket connect; socket.io auto-reconnects → screen re-syncs. No client-owned truth.
 
 ### Phase 4 — glue / run / verify
-- [ ] Seed script (load English config into DB; optional journal replay demo feed)
+- [x] Seed script (`prisma/seed.ts` + `db:seed`/`db:seed:demo`): seeds pilot config + stations; `--demo` replays `data/` as a demo feed. Verified: config v1 (5 stations) + 59 orders / 201 items ingested (6 drinks-only skipped) — matches the regression counts.
 - [ ] Root `docker-compose.prod.yml` (backend + postgres + caddy) — note/deferred if heavy
 - [ ] End-to-end smoke: postgres up → api → screens → replay tickets → see on station → Start/Ready → pass updates
 - [ ] README run instructions (dev + prod)
@@ -132,3 +132,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - _it13_: Phase 3 start — scaffolded `@kds/screens` (Next 15 App Router + React 19 + Tailwind). `lib/` env/types/api/socket, landing page, minimal live station + pass pages (connect + snapshot + live push). `next build` passes (5 routes), gitignored `next-env.d.ts`. Next: full station screen UI (IN PROGRESS / FIRE NOW / UPCOMING, Start/Ready buttons, unmapped flag, ping).
 - _it14_: Full station screen — `station-screen.tsx` (IN PROGRESS timer+progress+READY, FIRE NOW highlighted+START+yellow comments, UPCOMING dimmed placeholder), `ping.ts` (WebAudio beep on new call-out), `time.ts` helpers, yellow UNMAPPED flag, big touch targets, 3 colors. Added `prepSeconds` to API `ItemView` (api 6+19 tests still green). `next build` passes. Next: pass view (`/pass`) — active tables sorted by wait, status chips, per-table Served btn.
 - _it15_: Pass view — `pass-view.tsx` (tables sorted complete-first then by wait, per-item status chips, per-station load/bottleneck chips, live wait timers, per-table Served/SERVE button). Stateless reconnect confirmed (GET on mount + snapshot on every socket connect + auto-reconnect). **Phase 3 (screens) COMPLETE.** `next build` passes; 57 api/core tests green. Next: Phase 4 — seed script, prod compose, end-to-end smoke, README, CI.
+- _it16_: Phase 4 start — `prisma/seed.ts` (+ `db:seed`/`db:seed:demo` + prisma.seed hook). Seeds pilot config/stations; `--demo` replays the journal. Verified against Postgres: config v1 + 59 orders / 201 items (6 drinks-only skipped) — matches regression. Next: production `docker-compose` (backend + postgres + caddy).
