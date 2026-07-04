@@ -6,6 +6,24 @@ import { getPassState, serveTable } from '@/lib/api';
 import { elapsedSeconds, mmss } from '@/lib/time';
 import type { ItemStatus, PassOrderView, PassState } from '@/lib/types';
 
+/** Per-station readiness for a table — the cross-kitchen sync indicator. */
+function kitchenChips(order: PassOrderView) {
+  const m = new Map<string, { total: number; ready: number }>();
+  for (const it of order.items) {
+    if (it.status === 'SERVED') continue;
+    const s = m.get(it.stationId) ?? { total: 0, ready: 0 };
+    s.total += 1;
+    if (it.status === 'READY') s.ready += 1;
+    m.set(it.stationId, s);
+  }
+  return [...m.entries()].map(([station, s]) => ({
+    station,
+    ready: s.ready,
+    total: s.total,
+    done: s.total > 0 && s.ready === s.total,
+  }));
+}
+
 const chipClass = (status: ItemStatus): string => {
   switch (status) {
     case 'READY':
@@ -118,12 +136,28 @@ export function PassView() {
                 <div className="font-mono text-xl tabular-nums text-neutral-400">{mmss(wait)}</div>
               </div>
 
+              {/* Cross-kitchen sync: which stations are done vs still cooking. */}
               <div className="mt-3 flex flex-wrap gap-1.5">
+                {kitchenChips(o).map((k) => (
+                  <span
+                    key={k.station}
+                    className={`rounded-md px-2 py-1 text-sm font-bold capitalize ${
+                      k.done ? 'bg-go/20 text-go' : 'bg-fire/20 text-fire'
+                    }`}
+                    title={k.done ? 'ready' : 'still cooking'}
+                  >
+                    {k.station} {k.done ? '✓' : `${k.ready}/${k.total}`}
+                  </span>
+                ))}
+              </div>
+
+              {/* Per-dish detail. */}
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 {o.items.map((it) => (
                   <span
                     key={it.id}
-                    className={`rounded-md px-2 py-1 text-sm font-medium ${chipClass(it.status)}`}
-                    title={it.status}
+                    className={`rounded-md px-2 py-0.5 text-xs font-medium ${chipClass(it.status)}`}
+                    title={`${it.stationId} · ${it.status}`}
                   >
                     {it.dishName}
                     {it.unmapped && <span className="ml-1 text-warn">*</span>}

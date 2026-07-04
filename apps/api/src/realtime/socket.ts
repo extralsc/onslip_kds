@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { Server } from 'socket.io';
 import { corsOrigin, type Env } from '../env.js';
-import { passView, stationView } from '../views.js';
+import { passView, stationState } from '../views.js';
 import type { Broadcaster } from './broadcaster.js';
 
 /**
@@ -39,7 +39,7 @@ export function attachRealtime(app: FastifyInstance, env: Env): SocketBroadcaste
       try {
         if (typeof station === 'string' && station) {
           await socket.join(`station:${station}`);
-          socket.emit('station:state', { stationId: station, items: await stationView(station) });
+          socket.emit('station:state', await stationState(station));
         } else if (role === 'pass') {
           await socket.join('pass');
           socket.emit('pass:state', { orders: await passView() });

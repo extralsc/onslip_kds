@@ -1,0 +1,87 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e3]:
+      - heading "stoneoven" [level=1] [ref=e4]
+      - generic [ref=e5]: ● live
+    - generic [ref=e6]:
+      - heading "In progress 1" [level=2] [ref=e89]:
+        - text: In progress
+        - generic [ref=e8]: "1"
+      - generic [ref=e91]:
+        - generic [ref=e92]:
+          - generic [ref=e93]:
+            - generic [ref=e94]: Table 50
+            - generic [ref=e95]: Italiano ×2 · Bianca, del mare · Hamnmagasinets Calzone
+          - generic [ref=e97]: 00:00
+        - button "READY (4)" [ref=e99] [cursor=pointer]
+    - generic [ref=e10]:
+      - heading "Fire now 12" [level=2] [ref=e100]:
+        - text: Fire now
+        - generic [ref=e12]: "12"
+      - generic [ref=e20]:
+        - generic [ref=e27]:
+          - generic [ref=e29]:
+            - generic [ref=e30]: Table 35
+            - generic [ref=e31]: Bianca, pizza di pere
+          - button "START" [ref=e32] [cursor=pointer]
+        - generic [ref=e33]:
+          - generic [ref=e35]:
+            - generic [ref=e36]: Table 12
+            - generic [ref=e37]: Bianca, bella ×2 · Bianca, pizza di pere
+          - button "START (3)" [ref=e38] [cursor=pointer]
+        - generic [ref=e39]:
+          - generic [ref=e41]:
+            - generic [ref=e42]: Table 3
+            - generic [ref=e43]: Oxfile pizza
+          - button "START" [ref=e44] [cursor=pointer]
+        - generic [ref=e46]:
+          - generic [ref=e48]:
+            - generic [ref=e49]: Table 5
+            - generic [ref=e50]: Vuxen margarita · Pizza Vesuvio Barn · Salami · Classico
+          - button "START (4)" [ref=e51] [cursor=pointer]
+        - generic [ref=e52]:
+          - generic [ref=e54]:
+            - generic [ref=e55]: Table 73
+            - generic [ref=e56]: Hamnmagasinets bruschetta
+          - button "START" [ref=e57] [cursor=pointer]
+        - generic [ref=e59]:
+          - generic [ref=e61]:
+            - generic [ref=e62]: Table 20
+            - generic [ref=e63]: Bianca, bella ×3
+          - button "START (3)" [ref=e64] [cursor=pointer]
+        - generic [ref=e65]:
+          - generic [ref=e67]:
+            - generic [ref=e68]: Table 131
+            - generic [ref=e69]: Oxfile pizza · Hamnmagasinets bruschetta
+          - button "START (2)" [ref=e70] [cursor=pointer]
+        - generic [ref=e71]:
+          - generic [ref=e73]:
+            - generic [ref=e74]: Table 201
+            - generic [ref=e75]: Bianca, bella · Halloumi pizza, Bianca · Oxfile pizza
+          - button "START (3)" [ref=e76] [cursor=pointer]
+        - generic [ref=e77]:
+          - generic [ref=e79]:
+            - generic [ref=e80]: Table 10
+            - generic [ref=e81]: Classico
+          - button "START" [ref=e82] [cursor=pointer]
+        - generic [ref=e83]:
+          - generic [ref=e85]:
+            - generic [ref=e86]: Table 8
+            - generic [ref=e87]: Pizza Margherita Barn · Bianca, bella
+          - button "START (2)" [ref=e88] [cursor=pointer]
+        - generic [ref=e101]:
+          - generic [ref=e103]:
+            - generic [ref=e104]: Table 33
+            - generic [ref=e105]: Bianca, del mare · Halloumi pizza, Bianca
+          - button "START (2)" [ref=e106] [cursor=pointer]
+        - generic [ref=e107]:
+          - generic [ref=e109]:
+            - generic [ref=e110]: Table 141
+            - generic [ref=e111]: Italiano
+          - button "START" [ref=e112] [cursor=pointer]
+    - generic [ref=e14]:
+      - heading "Upcoming 0" [level=2] [ref=e15]:
+        - text: Upcoming
+        - generic [ref=e16]: "0"
+      - paragraph [ref=e17]: Shown with start times once scheduling is enabled.
+  - alert [ref=e18]

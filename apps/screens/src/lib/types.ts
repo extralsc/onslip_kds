@@ -27,6 +27,8 @@ export interface ItemView {
 export interface StationState {
   stationId: string;
   items: ItemView[];
+  /** tableNumber → other stations this table still has active dishes on. */
+  siblings?: Record<string, string[]>;
 }
 
 export interface PassItemView {

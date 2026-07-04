@@ -37,9 +37,31 @@ export function itemView(item: ItemRecord): ItemView {
   };
 }
 
-/** Current items on a station screen (called or in progress). */
-export async function stationView(stationId: string): Promise<ItemView[]> {
-  return (await repo.listStationItems(stationId)).map(itemView);
+export interface StationStatePayload {
+  stationId: string;
+  items: ItemView[];
+  /** tableNumber → the OTHER stations this table still has active dishes on. */
+  siblings: Record<string, string[]>;
+}
+
+/** A station screen's full state: its items + cross-kitchen awareness per table. */
+export async function stationState(stationId: string): Promise<StationStatePayload> {
+  const items = (await repo.listStationItems(stationId)).map(itemView);
+  const tables = [...new Set(items.map((i) => i.tableNumber))];
+  const siblings: Record<string, string[]> = {};
+  if (tables.length) {
+    const active = await repo.listActiveItemsByTables(tables);
+    const byTable = new Map<string, Set<string>>();
+    for (const it of active) {
+      let set = byTable.get(it.order.tableNumber);
+      if (!set) byTable.set(it.order.tableNumber, (set = new Set()));
+      set.add(it.stationId);
+    }
+    for (const t of tables) {
+      siblings[t] = [...(byTable.get(t) ?? [])].filter((s) => s !== stationId);
+    }
+  }
+  return { stationId, items, siblings };
 }
 
 export interface PassItemView {

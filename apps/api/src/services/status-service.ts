@@ -1,6 +1,6 @@
 import type { Broadcaster } from '../realtime/broadcaster.js';
 import * as repo from '../db/repositories.js';
-import { itemView, passView, stationView, type ItemView } from '../views.js';
+import { itemView, passView, stationState, type ItemView } from '../views.js';
 import { HttpError } from '../lib/errors.js';
 
 /**
@@ -79,10 +79,7 @@ export class StatusService {
   }
 
   private async refreshStation(stationId: string): Promise<void> {
-    this.broadcaster.toStation(stationId, 'station:state', {
-      stationId,
-      items: await stationView(stationId),
-    });
+    this.broadcaster.toStation(stationId, 'station:state', await stationState(stationId));
   }
 
   private async refreshPass(): Promise<void> {

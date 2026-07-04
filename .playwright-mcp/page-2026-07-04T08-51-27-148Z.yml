@@ -1,0 +1,21 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e3]:
+      - heading "stoneoven" [level=1] [ref=e4]
+      - generic [ref=e5]: ○ connecting…
+    - generic [ref=e6]:
+      - heading "In progress 0" [level=2] [ref=e7]:
+        - text: In progress
+        - generic [ref=e8]: "0"
+      - paragraph [ref=e9]: Nothing cooking
+    - generic [ref=e10]:
+      - heading "Fire now 0" [level=2] [ref=e11]:
+        - text: Fire now
+        - generic [ref=e12]: "0"
+      - paragraph [ref=e13]: Nothing to fire
+    - generic [ref=e14]:
+      - heading "Upcoming 0" [level=2] [ref=e15]:
+        - text: Upcoming
+        - generic [ref=e16]: "0"
+      - paragraph [ref=e17]: Shown with start times once scheduling is enabled.
+  - alert [ref=e18]

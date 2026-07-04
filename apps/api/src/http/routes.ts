@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { IngestionService } from '../services/ingestion-service.js';
 import type { StatusService } from '../services/status-service.js';
-import { passView, stationView } from '../views.js';
+import { passView, stationState } from '../views.js';
 import { HttpError } from '../lib/errors.js';
 
 export interface RouteDeps {
@@ -61,7 +61,7 @@ export function registerApiRoutes(app: FastifyInstance, deps: RouteDeps): void {
 
   app.get('/stations/:id/state', async (req) => {
     const { id } = IdParams.parse(req.params);
-    return { stationId: id, items: await stationView(id) };
+    return stationState(id);
   });
 
   app.get('/pass/state', async () => ({ orders: await passView() }));

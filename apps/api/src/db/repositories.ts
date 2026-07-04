@@ -179,6 +179,17 @@ export function listStationItems(stationId: string) {
   });
 }
 
+/** Active (not-yet-served) items for a set of tables — for cross-kitchen view. */
+export function listActiveItemsByTables(tableNumbers: string[]) {
+  return prisma.orderItem.findMany({
+    where: {
+      order: { tableNumber: { in: tableNumbers } },
+      status: { in: ['CALLED', 'STARTED', 'READY'] },
+    },
+    include: { order: true },
+  });
+}
+
 // ============================================================
 //  Event log (append-only audit trail)
 // ============================================================

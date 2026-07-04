@@ -3,7 +3,7 @@ import type { KitchenTicket, OnslipOrder } from '@kds/core';
 import type { ConfigService } from '../config/config-service.js';
 import type { Broadcaster } from '../realtime/broadcaster.js';
 import * as repo from '../db/repositories.js';
-import { stationView } from '../views.js';
+import { stationState } from '../views.js';
 
 export type IngestResult =
   | { status: 'ingested'; orderId: string; itemCount: number; unmapped: string[] }
@@ -84,10 +84,7 @@ export class IngestionService {
 
     // Broadcast the fresh state to each affected station + the pass.
     for (const stationId of stationIds) {
-      this.broadcaster.toStation(stationId, 'station:state', {
-        stationId,
-        items: await stationView(stationId),
-      });
+      this.broadcaster.toStation(stationId, 'station:state', await stationState(stationId));
     }
     this.broadcaster.toPass('pass:order', {
       orderId: order.id,
