@@ -19,6 +19,7 @@
   "dependencies": {
     "@fastify/cors": "^10.0.1",
     "@kds/core": "workspace:*",
+    "@onslip/onslip-360-node-api": "^1.37.5",
     "@prisma/client": "^6.1.0",
     "fastify": "^5.1.0",
     "zod": "^3.24.1"

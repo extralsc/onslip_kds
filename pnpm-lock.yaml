@@ -23,6 +23,9 @@ importers:
       '@kds/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@onslip/onslip-360-node-api':
+        specifier: ^1.37.5
+        version: 1.37.5
       '@prisma/client':
         specifier: ^6.1.0
         version: 6.19.3(prisma@6.19.3(typescript@5.7.3))(typescript@5.7.3)
@@ -66,6 +69,9 @@ importers:
         version: 2.1.9(@types/node@22.20.0)
 
 packages:
+
+  '@divine/headers@2.0.4':
+    resolution: {integrity: sha512-PsiLjw6QYbiPOdD3TOMimOyrUWfhw0adNxaqTw21HmZKOCrvTBlEPg2+K35j6WysFZMuKDQQNX07gU+evEW83A==}
 
   '@esbuild/aix-ppc64@0.21.5':
     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==}
@@ -384,6 +390,15 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
+
+  '@onslip/hawk@9.0.2-onslip.4':
+    resolution: {integrity: sha512-zwpktVvpy85YAfj+90thdlJQDNQbwD/7iMMyamqFsd2bMoUASgVpv9LSSDW9q9LGEgrKhMNmfK/Hr282dm/3JQ==}
+
+  '@onslip/onslip-360-api@1.37.5':
+    resolution: {integrity: sha512-VGyGlu6clUKF81SlhLlnlo+9+elbJtWum8Ds2rDYBi3iCsIB7AgBnUlC4SmfIyeAcX9JqsTyy5Hb55XBIGjcTA==}
+
+  '@onslip/onslip-360-node-api@1.37.5':
+    resolution: {integrity: sha512-CMMeFHcqc4p8CFbCZBtUaIOwqyoU+vTTcKZ+yssEkOWU9swWJllNPqkjjfgQ2ofeQVsljjnlmAMB0f+fWMP/qQ==}
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
@@ -815,6 +830,11 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
+  mime@3.0.0:
+    resolution: {integrity: sha512-jSCU7/VB1loIWBZe14aEYHU/+1UMEHoaO7qxCOVJOw9GgH72VAWppxNcjU+x9a2k3GSIBXNKxXQFqRvvZ7vr3A==}
+    engines: {node: '>=10.0.0'}
+    hasBin: true
+
   mnemonist@0.40.0:
     resolution: {integrity: sha512-kdd8AFNig2AD5Rkih7EPCXhu/iMvwevQFX/uEiGhZyPZi7fHqOoF4V4kHLpCfysxXMgQ4B52kdPMCwARshKvEg==}
 
@@ -1002,6 +1022,9 @@ packages:
     resolution: {integrity: sha512-m1TdR/rvT7kgGJZhspNtXdsdYk0fddFpJJFlG5s+UkPFo6lkLoZ3YLOaovPYjq1R75NP5JfeTlSHaOsE09peCg==}
     engines: {node: '>=20'}
 
+  tslib@2.8.1:
+    resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
+
   tsx@4.23.0:
     resolution: {integrity: sha512-eUdUIaCr963q2h5u3+QwvYp0+eqPvn+egeqZUm0hwERCqqx1E3kK5ehbGCvqSE5MQAULr67ww0cA3jKc3YkM1w==}
     engines: {node: '>=18.0.0'}
@@ -1089,6 +1112,10 @@ packages:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
 snapshots:
+
+  '@divine/headers@2.0.4':
+    dependencies:
+      tslib: 2.8.1
 
   '@esbuild/aix-ppc64@0.21.5':
     optional: true
@@ -1266,6 +1293,17 @@ snapshots:
       ipaddr.js: 2.4.0
 
   '@jridgewell/sourcemap-codec@1.5.5': {}
+
+  '@onslip/hawk@9.0.2-onslip.4': {}
+
+  '@onslip/onslip-360-api@1.37.5': {}
+
+  '@onslip/onslip-360-node-api@1.37.5':
+    dependencies:
+      '@divine/headers': 2.0.4
+      '@onslip/hawk': 9.0.2-onslip.4
+      '@onslip/onslip-360-api': 1.37.5
+      mime: 3.0.0
 
   '@pinojs/redact@0.4.0': {}
 
@@ -1685,6 +1723,8 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
 
+  mime@3.0.0: {}
+
   mnemonist@0.40.0:
     dependencies:
       obliterator: 2.0.5
@@ -1859,6 +1899,8 @@ snapshots:
   tinyspy@3.0.2: {}
 
   toad-cache@3.7.4: {}
+
+  tslib@2.8.1: {}
 
   tsx@4.23.0:
     dependencies:

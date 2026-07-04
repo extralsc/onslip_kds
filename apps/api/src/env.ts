@@ -23,6 +23,8 @@ const EnvSchema = z.object({
   ONSLIP_KEY_ID: z.string().optional(),
   ONSLIP_KEY_SECRET: z.string().optional(),
   ONSLIP_POLL_SECONDS: z.coerce.number().int().positive().default(5),
+  /** Journal directory for fixture mode; defaults to the repo `data/`. */
+  FIXTURE_DATA_DIR: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
