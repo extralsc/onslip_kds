@@ -89,7 +89,7 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 
 ### Phase 2 — apps/api (@kds/api) — Fastify + Socket.IO + Prisma/Postgres
 - [x] Package skeleton + `tsconfig` + env loader (Zod `env.ts`, `hasOnslipCredentials` → fixture mode) + `.env.example`
-- [ ] Prisma schema per PROJECT.md datamodel (tables, orders, order_items, dishes, stations, batches, event_log JSONB append-only, config versioned) + initial migration
+- [x] Prisma schema per PROJECT.md datamodel (RestaurantTable/Order/OrderItem/Dish/Station/Batch/EventLog append-only/Config versioned; ItemStatus+OrderStatus+DishSource enums) + `init` migration applied on Postgres **:5433** (host :5432 was taken)
 - [ ] DB client + repositories (orders, items, event_log append, config)
 - [ ] Config service: load latest config version from DB, seed from `hamnmagasinet.en.json`, live-reload hook
 - [x] Fastify server + `/health` + graceful shutdown (SIGINT/SIGTERM) + error/404 handlers (`server.ts` via `buildServer`; boot in `index.ts`) — 4 tests (`inject`)
@@ -122,3 +122,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - _it3_: Onslip journal adapter (`src/onslip/journal.ts` dedupe/bar-filter/void) + **regression** against real `data/` reproducing kitchen-real.js (its coarse regex classifier + catalog) — matches reference exactly (59/59 complete, avg 09:28, max 21:19, 0 livelocks). **Phase 1 all but `onslip/order.ts` (REST mapping) done.** 25 tests pass. Next: `onslip/order.ts` (live order-ticket → domain Order) then Phase 2 (apps/api).
 - _it4_: `src/onslip/order.ts` — `orderToKitchenTicket` (live Onslip order → ticket) + `ticketToNewOrder` (config-resolver production path: void/bar dropped, unmapped reported, qty expanded) + `resolvedToDish`; added engine `upsertDish`/`hasDish` for dynamic catalog. **Phase 1 COMPLETE — 32 tests pass, `@kds/core` builds to dist.** Next: Phase 2 `apps/api` skeleton (Fastify + env loader + Prisma schema per PROJECT.md datamodel).
 - _it5_: Phase 2 start — `apps/api` skeleton (Fastify 5 + `@fastify/cors` + tsx). Zod `env.ts` (fixture mode when no Onslip creds), `buildServer` with `/health` + error/404 handlers, `index.ts` boot with graceful shutdown, `.env.example`. 4 tests (`inject`), typecheck clean. Next: Prisma schema for the PROJECT.md datamodel + initial migration.
+- _it6_: Prisma schema (full datamodel, English) + `init` migration applied. **Postgres moved to host port 5433** in docker-compose (a local Postgres already held 5432 → auth failures). Fixed 2 security-review findings from it5: error handler no longer leaks internal messages on 5xx; `CORS_ORIGINS` default is `http://localhost:3000` (not `*`). 4 tests pass. Next: DB client + repositories (orders/items/event_log/config).

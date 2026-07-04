@@ -9,9 +9,13 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8080),
   HOST: z.string().default('0.0.0.0'),
-  DATABASE_URL: z.string().default('postgresql://kds:kds@localhost:5432/kds'),
-  /** Comma-separated allowed origins for the kiosk screens; `*` allows all. */
-  CORS_ORIGINS: z.string().default('*'),
+  DATABASE_URL: z.string().default('postgresql://kds:kds@localhost:5433/kds'),
+  /**
+   * Comma-separated allowed origins for the kiosk screens. Defaults to the local
+   * dev screen origin; set explicitly to the LAN origins in deployment. Setting
+   * it to `*` reflects any origin — only do that on a trusted local network.
+   */
+  CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
   // --- Onslip 360 REST polling (leave unset for fixture mode) ---
   ONSLIP_API_BASE: z.string().default('https://api.onslip360.com/v1/'),

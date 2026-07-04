@@ -23,8 +23,14 @@ export function buildServer(env: Env): FastifyInstance {
 
   app.setErrorHandler((err: FastifyError, _req, reply) => {
     const status = err.statusCode ?? 500;
-    if (status >= 500) app.log.error(err);
-    reply.code(status).send({ error: err.code ?? 'internal_error', message: err.message });
+    if (status >= 500) {
+      // Never leak internal error details to the client — log server-side only.
+      app.log.error(err);
+      reply.code(status).send({ error: 'internal_error' });
+      return;
+    }
+    // 4xx are client errors (e.g. validation) — safe to surface the message.
+    reply.code(status).send({ error: err.code ?? 'bad_request', message: err.message });
   });
 
   return app;
