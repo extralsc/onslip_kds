@@ -308,13 +308,24 @@ export class KitchenEngine {
 
   // ------------------------------------------------------------
   //  Step 4: STATION CAPACITY.
-  //  Greedy model: each station has N slots. Dishes (sorted by start time) take a
-  //  slot for their cook time. If all slots are busy at the planned start, the
-  //  start is pushed to the first free slot — and then the whole table's meal
-  //  time + siblings shift forward in the next replan. The queue is sorted on
-  //  DEADLINE (oldest order wins), not insertion order.
+  //  Greedy model: each station has N slots. Dishes take a slot for their cook
+  //  time. If all slots are busy at the planned start, the start is pushed to the
+  //  first free slot — and then the whole table's meal time + siblings shift
+  //  forward in the next replan.
+  //
+  //  Queue order: COMMITTED tables first (a table with a dish already cooking or
+  //  done), then by planned start. Once a table is on the fire it must finish as a
+  //  unit — its remaining dishes preempt not-yet-started tables so a plated dish
+  //  never strands at the pass waiting on a sibling stuck behind fresh orders.
+  //  (Deadlines are still guarded below via the liveness warning.)
   // ------------------------------------------------------------
   private applyStationCapacity(pending: OrderItem[], now: number): void {
+    // A table is "committed" once any of its dishes is cooking or plated.
+    const committed = new Set<string>();
+    for (const o of this.orders.values())
+      if (o.items.some((i) => i.status === 'STARTED' || i.status === 'READY'))
+        committed.add(o.id);
+
     for (const [stationId, station] of this.stations) {
       // Slots already busy with dishes that are cooking right now.
       const slots: number[] = [];
@@ -327,7 +338,12 @@ export class KitchenEngine {
 
       const here = pending
         .filter((i) => this.dish(i.dishId).stationId === stationId)
-        .sort((a, b) => a.plannedStart! - b.plannedStart!);
+        .sort((a, b) => {
+          const ca = committed.has(a.orderId) ? 0 : 1;
+          const cb = committed.has(b.orderId) ? 0 : 1;
+          if (ca !== cb) return ca - cb; // committed tables win the slot
+          return a.plannedStart! - b.plannedStart!;
+        });
 
       for (const it of here) {
         const t = this.dish(it.dishId).prepSeconds;
