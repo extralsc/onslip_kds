@@ -5,6 +5,7 @@ import type { Dish, Station } from './types.js';
 // A single-slot oven forces contention: only one pizza cooks at a time.
 const DISHES: Dish[] = [
   { id: 'pizza', name: 'Pizza', stationId: 'oven', prepSeconds: 300, canBatch: false, maxBatch: 1 },
+  { id: 'calzone', name: 'Calzone', stationId: 'oven', prepSeconds: 600, canBatch: false, maxBatch: 1 },
 ];
 const STATIONS: Station[] = [{ id: 'oven', name: 'Oven', capacity: 1 }];
 
@@ -74,5 +75,44 @@ describe('committed-table priority (capacity queue)', () => {
     engine.tick(320);
     const a1 = engine.getOrder('A')!.items.find((i) => i.id === 'A1')!;
     expect(a1.plannedStart!).toBeGreaterThanOrEqual(0); // it got scheduled, not starved
+  });
+});
+
+describe('table cohesion (capacity queue)', () => {
+  it("keeps a table's same-station dishes together instead of splitting around another table", () => {
+    const engine = new KitchenEngine(DISHES, STATIONS, {
+      maxWaitSeconds: 60 * 60,
+      batchWindowSeconds: 240,
+      maxGapSeconds: 180,
+      onCallout: () => {},
+    });
+    // Table A: a slow calzone (drives the meal time) + a pizza — so its two oven
+    // dishes are planned at different times (0 and +5min). Table B's single pizza
+    // is planned at 0, i.e. it would slot BETWEEN A's two under a plain
+    // planned-start sort, splitting A across B.
+    engine.ingestOrder(
+      {
+        id: 'A',
+        tableNumber: 'A',
+        receivedAt: 0,
+        items: [
+          { id: 'Acal', orderId: 'A', dishId: 'calzone' },
+          { id: 'Apiz', orderId: 'A', dishId: 'pizza' },
+        ],
+      },
+      0,
+    );
+    engine.ingestOrder(
+      { id: 'B', tableNumber: 'B', receivedAt: 0, items: [{ id: 'Bpiz', orderId: 'B', dishId: 'pizza' }] },
+      0,
+    );
+
+    engine.tick(1);
+
+    const apiz = engine.getOrder('A')!.items.find((i) => i.id === 'Apiz')!;
+    const bpiz = engine.getOrder('B')!.items.find((i) => i.id === 'Bpiz')!;
+    // Cohesion: A's pizza cooks before B's, so A stays one oven load rather than
+    // being split around B (which would push A's pizza after B's).
+    expect(apiz.plannedStart!).toBeLessThanOrEqual(bpiz.plannedStart!);
   });
 });

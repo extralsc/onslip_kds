@@ -140,6 +140,21 @@ export function StationScreen({ stationId }: { stationId: string }) {
   const inProgress = groupByTable(items.filter((i) => i.status === 'STARTED'));
   const fireNow = groupByTable(items.filter((i) => i.status === 'CALLED'));
   const held = groupUpcoming(upcoming);
+  // Cook-loads: identical dishes the dirigent fired together (same window = now).
+  // A projection of the plan — it only ever groups what's already firing.
+  const cookLoads = (() => {
+    const m = new Map<string, { dish: string; count: number; tables: string[] }>();
+    for (const it of items) {
+      if (it.status !== 'CALLED') continue;
+      const g = m.get(it.dishName) ?? { dish: it.dishName, count: 0, tables: [] };
+      g.count += 1;
+      if (!g.tables.includes(it.tableNumber)) g.tables.push(it.tableNumber);
+      m.set(it.dishName, g);
+    }
+    return [...m.values()]
+      .filter((g) => g.count >= 2)
+      .sort((a, b) => b.count - a.count || a.dish.localeCompare(b.dish));
+  })();
 
   return (
     <main className="min-h-screen p-4 pb-10">
@@ -161,6 +176,30 @@ export function StationScreen({ stationId }: { stationId: string }) {
           <LiveDot connected={connected} />
         </div>
       </header>
+
+      {cookLoads.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-fire/40 bg-fire/5 p-3">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-fire">Cook together now</div>
+          <div className="flex flex-wrap gap-2">
+            {cookLoads.map((cl) => (
+              <span
+                key={cl.dish}
+                className="inline-flex items-center gap-2 rounded-lg bg-neutral-800 px-3 py-1.5"
+              >
+                <span className="font-bold">{cl.dish}</span>
+                <span className="rounded bg-fire/20 px-1.5 py-0.5 text-sm font-black text-fire">×{cl.count}</span>
+                <span className="text-xs text-neutral-500">
+                  {cl.tables
+                    .slice()
+                    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+                    .map((t) => `t${t}`)
+                    .join(' · ')}
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       <Section title="In progress" count={inProgress.length}>
         {inProgress.length === 0 && <Empty>Nothing cooking</Empty>}

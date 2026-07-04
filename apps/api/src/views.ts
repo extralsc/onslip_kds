@@ -86,7 +86,9 @@ export async function stationState(stationId: string): Promise<StationStatePaylo
   for (const t of tables) {
     siblings[t] = (byTable.get(t) ?? [])
       .filter((it) => it.stationId !== stationId)
-      .map((it) => ({ stationId: it.stationId, dishName: it.dish.name, status: it.status }));
+      .map((it) => ({ stationId: it.stationId, dishName: it.dish.name, status: it.status }))
+      // Stable order so the "other kitchens" chips don't reshuffle on updates.
+      .sort((a, b) => a.stationId.localeCompare(b.stationId) || a.dishName.localeCompare(b.dishName));
   }
 
   // Held dishes with the reason (the table's slowest dish sets the meal time).
@@ -129,6 +131,8 @@ export interface PassOrderView {
   receivedAt: string;
   status: OrderStatus;
   refiredCount: number;
+  /** When the whole table is expected to be ready (max dish finish), or null if already ready. */
+  estimatedReadyAt: string | null;
   items: PassItemView[];
 }
 
@@ -241,20 +245,38 @@ export async function settingsView(): Promise<SettingsPayload> {
 /** All active orders for the pass view, oldest first (longest wait on top). */
 export async function passView(): Promise<PassOrderView[]> {
   const orders = await repo.listActiveOrders();
-  return orders.map((o) => ({
-    id: o.id,
-    tableNumber: o.tableNumber,
-    receivedAt: o.receivedAt.toISOString(),
-    status: o.status,
-    refiredCount: o.refiredCount,
-    items: o.items.map((it) => ({
-      id: it.id,
-      dishId: it.dishId,
-      dishName: it.dish.name,
-      stationId: it.stationId,
-      status: it.status,
-      unmapped: it.unmapped,
-      comment: it.comment,
-    })),
-  }));
+  const nowMs = Date.now();
+  return orders.map((o) => {
+    // Estimated ready = the latest dish finish across the table's unfinished items.
+    // Conservative: an un-started dish can't finish before now + prep even if its
+    // planned start is in the past (fired but the cook hasn't picked it up yet),
+    // so we never read too optimistic on a backed-up station.
+    let est = 0;
+    for (const it of o.items) {
+      if (it.status === 'READY' || it.status === 'SERVED') continue;
+      const prepMs = it.dish.prepSeconds * 1000;
+      const startBase =
+        it.status === 'STARTED' && it.actualStart
+          ? it.actualStart.getTime()
+          : Math.max(it.plannedStart?.getTime() ?? nowMs, nowMs);
+      est = Math.max(est, startBase + prepMs);
+    }
+    return {
+      id: o.id,
+      tableNumber: o.tableNumber,
+      receivedAt: o.receivedAt.toISOString(),
+      status: o.status,
+      refiredCount: o.refiredCount,
+      estimatedReadyAt: est > 0 ? new Date(est).toISOString() : null,
+      items: o.items.map((it) => ({
+        id: it.id,
+        dishId: it.dishId,
+        dishName: it.dish.name,
+        stationId: it.stationId,
+        status: it.status,
+        unmapped: it.unmapped,
+        comment: it.comment,
+      })),
+    };
+  });
 }

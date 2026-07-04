@@ -317,7 +317,15 @@ export class KitchenEngine {
   //  done), then by planned start. Once a table is on the fire it must finish as a
   //  unit — its remaining dishes preempt not-yet-started tables so a plated dish
   //  never strands at the pass waiting on a sibling stuck behind fresh orders.
-  //  (Deadlines are still guarded below via the liveness warning.)
+  //
+  //  TABLE COHESION: a table's same-station dishes are kept CONTIGUOUS (ordered by
+  //  the table's earliest planned start, then grouped by table) so they grab
+  //  adjacent slots and cook as one load instead of being interleaved with other
+  //  tables. It's a PREFERENCE, not an absolute — the greedy loop still fills every
+  //  free slot, so a table splits only when capacity genuinely forces it. (A strict
+  //  "wait for the whole load" rule was tried and rejected: it livelocks a large
+  //  table under a saturated station — see engine.committed.test.ts. Deadlines are
+  //  guarded by the liveness warning; finish-together by resyncTableAfterCapacity.)
   // ------------------------------------------------------------
   private applyStationCapacity(pending: OrderItem[], now: number): void {
     // A table is "committed" once any of its dishes is cooking or plated.
@@ -336,14 +344,24 @@ export class KitchenEngine {
       while (slots.length < station.capacity) slots.push(0); // free
       slots.sort((a, b) => a - b);
 
-      const here = pending
-        .filter((i) => this.dish(i.dishId).stationId === stationId)
-        .sort((a, b) => {
-          const ca = committed.has(a.orderId) ? 0 : 1;
-          const cb = committed.has(b.orderId) ? 0 : 1;
-          if (ca !== cb) return ca - cb; // committed tables win the slot
-          return a.plannedStart! - b.plannedStart!;
-        });
+      const onStation = pending.filter((i) => this.dish(i.dishId).stationId === stationId);
+      // Each table's earliest planned start — orders the tables while keeping a
+      // table's own dishes together (contiguous), so slots go table-by-table.
+      const tableStart = new Map<string, number>();
+      for (const it of onStation) {
+        const cur = tableStart.get(it.orderId);
+        if (cur === undefined || it.plannedStart! < cur) tableStart.set(it.orderId, it.plannedStart!);
+      }
+      const here = onStation.sort((a, b) => {
+        const ca = committed.has(a.orderId) ? 0 : 1;
+        const cb = committed.has(b.orderId) ? 0 : 1;
+        if (ca !== cb) return ca - cb; // committed tables win the slot
+        const ta = tableStart.get(a.orderId)!;
+        const tb = tableStart.get(b.orderId)!;
+        if (ta !== tb) return ta - tb; // earliest table first
+        if (a.orderId !== b.orderId) return a.orderId < b.orderId ? -1 : 1; // keep a table together
+        return a.plannedStart! - b.plannedStart!; // within a table, by dish start
+      });
 
       for (const it of here) {
         const t = this.dish(it.dishId).prepSeconds;

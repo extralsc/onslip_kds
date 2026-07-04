@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CheckIcon } from '@heroicons/react/20/solid';
+import { CheckIcon, ClockIcon } from '@heroicons/react/20/solid';
 import { connectPass } from '@/lib/socket';
 import { getPassState, serveTable } from '@/lib/api';
 import { elapsedSeconds, mmss } from '@/lib/time';
@@ -19,12 +19,15 @@ function kitchenChips(order: PassOrderView) {
     if (it.status === 'READY') s.ready += 1;
     m.set(it.stationId, s);
   }
-  return [...m.entries()].map(([station, s]) => ({
-    station,
-    ready: s.ready,
-    total: s.total,
-    done: s.total > 0 && s.ready === s.total,
-  }));
+  // Stable order (by station) so chips never reshuffle between updates.
+  return [...m.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([station, s]) => ({
+      station,
+      ready: s.ready,
+      total: s.total,
+      done: s.total > 0 && s.ready === s.total,
+    }));
 }
 
 /** Human status label + colour per item state. */
@@ -100,7 +103,7 @@ export function PassView() {
       for (const it of o.items)
         if (it.status === 'CALLED' || it.status === 'STARTED')
           m.set(it.stationId, (m.get(it.stationId) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [orders]);
 
   return (
@@ -184,10 +187,27 @@ export function PassView() {
                   })}
               </div>
 
+              {/* Estimated time until the whole table is ready to serve. */}
+              {!complete && (
+                <div className="mt-3 flex items-center justify-center gap-1.5 text-sm text-neutral-400">
+                  <ClockIcon className="h-4 w-4 shrink-0" />
+                  {o.estimatedReadyAt && Date.parse(o.estimatedReadyAt) > nowMs ? (
+                    <span>
+                      ready in{' '}
+                      <span className="font-mono font-semibold tabular-nums text-neutral-200">
+                        {mmss(Math.round((Date.parse(o.estimatedReadyAt) - nowMs) / 1000))}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-neutral-500">finishing…</span>
+                  )}
+                </div>
+              )}
+
               <button
                 onClick={() => serve(o.tableNumber)}
                 disabled={pending.has(o.tableNumber)}
-                className={`mt-4 w-full rounded-xl py-4 text-xl font-black transition active:scale-[0.98] disabled:opacity-50 ${
+                className={`mt-3 w-full rounded-xl py-4 text-xl font-black transition active:scale-[0.98] disabled:opacity-50 ${
                   complete ? 'bg-go text-black' : 'bg-neutral-800 text-neutral-300'
                 }`}
               >

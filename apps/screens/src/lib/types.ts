@@ -63,6 +63,7 @@ export interface PassOrderView {
   receivedAt: string;
   status: 'ACTIVE' | 'COMPLETE' | 'SERVED' | 'CANCELLED';
   refiredCount: number;
+  estimatedReadyAt: string | null;
   items: PassItemView[];
 }
 
