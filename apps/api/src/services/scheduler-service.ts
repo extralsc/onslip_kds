@@ -52,11 +52,20 @@ export class SchedulerService {
   private async runOnce(nowMs: number): Promise<void> {
     const now = Math.floor(nowMs / 1000);
     const cfg = this.config.get();
-    const [orders, dishes] = await Promise.all([
+    const [orders, dishes, dbStations] = await Promise.all([
       repo.listSchedulableOrders(),
       repo.listAllDishes(),
+      repo.listStations(),
     ]);
     if (orders.length === 0) return;
+
+    // The Settings page edits station capacity in the DB — let it drive the
+    // planner. A null DB capacity falls back to the config default.
+    const dbCapacity = new Map(dbStations.map((s) => [s.id, s.capacity]));
+    const stations = kitchenStations(cfg).map((s) => ({
+      ...s,
+      capacity: dbCapacity.get(s.id) ?? s.capacity,
+    }));
 
     const stationOf = new Map(dishes.map((d) => [d.id, d.stationId]));
     const engine = new KitchenEngine(
@@ -68,7 +77,7 @@ export class SchedulerService {
         canBatch: d.canBatch,
         maxBatch: d.maxBatch,
       })),
-      kitchenStations(cfg),
+      stations,
       { ...engineTuningFromConfig(cfg), onCallout: () => {} },
     );
 
