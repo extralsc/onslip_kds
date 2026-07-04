@@ -142,6 +142,15 @@ export class KitchenEngine {
     return [...this.orders.values()];
   }
 
+  /**
+   * Restore an order with its persisted item states. The plan is a pure function
+   * of the facts (statuses + actual timestamps), so the API can rebuild the whole
+   * engine from the DB on every event/tick rather than keeping long-lived state.
+   */
+  restoreOrder(order: Order): void {
+    this.orders.set(order.id, order);
+  }
+
   getOrder(id: string): Order | undefined {
     return this.orders.get(id);
   }

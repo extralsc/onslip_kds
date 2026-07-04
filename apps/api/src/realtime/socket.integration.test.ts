@@ -7,6 +7,7 @@ import { loadEnv } from '../env.js';
 import { buildServer } from '../server.js';
 import { ConfigService } from '../config/config-service.js';
 import { IngestionService } from '../services/ingestion-service.js';
+import { SchedulerService } from '../services/scheduler-service.js';
 import { attachRealtime, type SocketBroadcaster } from './socket.js';
 
 const pizza = (id: number, table: string) =>
@@ -26,6 +27,7 @@ describe('realtime (socket.io) integration', () => {
   let app: ReturnType<typeof buildServer>;
   let broadcaster: SocketBroadcaster;
   let ingestion: IngestionService;
+  let scheduler: SchedulerService;
   let baseUrl: string;
 
   beforeAll(async () => {
@@ -42,6 +44,7 @@ describe('realtime (socket.io) integration', () => {
     app = buildServer(loadEnv({ NODE_ENV: 'test' } as NodeJS.ProcessEnv));
     broadcaster = attachRealtime(app, loadEnv({ NODE_ENV: 'test' } as NodeJS.ProcessEnv));
     ingestion = new IngestionService(config, broadcaster);
+    scheduler = new SchedulerService(config, broadcaster);
 
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as AddressInfo;
@@ -62,7 +65,9 @@ describe('realtime (socket.io) integration', () => {
   }
 
   it('sends a station snapshot on connect and pushes updates on ingest', async () => {
+    // Ingest persists WAITING; the scheduler fires the (single, driver) pizza.
     await ingestion.ingestTicket(pizza(700, '12'));
+    await scheduler.replan();
 
     const screen = await connect({ station: 'stoneoven' });
     const snapshot = await once<{ stationId: string; items: unknown[] }>(screen, 'station:state');
@@ -71,6 +76,7 @@ describe('realtime (socket.io) integration', () => {
 
     const update = once<{ items: unknown[] }>(screen, 'station:state');
     await ingestion.ingestTicket(pizza(701, '13'));
+    await scheduler.replan();
     expect((await update).items.length).toBe(2);
   }, 15000);
 

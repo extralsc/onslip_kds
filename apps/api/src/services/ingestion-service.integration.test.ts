@@ -39,7 +39,7 @@ describe('IngestionService (integration)', () => {
     await prisma.$disconnect();
   });
 
-  it('ingests a ticket: persists items as CALLED, drops the bar, broadcasts', async () => {
+  it('ingests a ticket: persists items as WAITING, drops the bar', async () => {
     const res = await svc.ingestTicket(
       ticket(500, '12', '2026-07-03T18:00:00Z', [
         { name: 'Margarita', group: 11, qty: 2 },
@@ -50,13 +50,12 @@ describe('IngestionService (integration)', () => {
 
     const order = await repo.getOrder('onslip:500');
     expect(order?.items).toHaveLength(2); // 2 pizzas, no beer
-    expect(order?.items.every((i) => i.status === 'CALLED')).toBe(true);
+    // Step-2 contract: ingestion only persists (WAITING). The scheduler decides
+    // when each dish fires, so ingestion neither CALLs nor broadcasts here.
+    expect(order?.items.every((i) => i.status === 'WAITING')).toBe(true);
     expect(order?.items.every((i) => i.stationId === 'stoneoven')).toBe(true);
-
-    // Broadcast the stone oven's fresh state + a pass event.
-    const stone = broadcaster.station.filter((s) => s.stationId === 'stoneoven');
-    expect(stone.length).toBeGreaterThanOrEqual(1);
-    expect(broadcaster.pass.length).toBeGreaterThanOrEqual(1);
+    expect(broadcaster.station.length).toBe(0);
+    expect(broadcaster.pass.length).toBe(0);
   });
 
   it('is idempotent — re-ingesting the same order is a duplicate', async () => {

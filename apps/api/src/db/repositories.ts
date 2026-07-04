@@ -155,6 +155,55 @@ export function setOrderCompleted(id: string, completedAt: Date) {
   return prisma.order.update({ where: { id }, data: { status: 'COMPLETE', completedAt } });
 }
 
+/** Recent orders across all statuses (for the history view), newest first. */
+export function listRecentOrders(limit = 40) {
+  return prisma.order.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: limit,
+    include: { items: { include: { dish: true } } },
+  });
+}
+
+/** Undo a serve: revert served items to READY and the order to COMPLETE. */
+export async function reopenOrder(id: string) {
+  await prisma.orderItem.updateMany({
+    where: { orderId: id, status: 'SERVED' },
+    data: { status: 'READY' },
+  });
+  return prisma.order.update({ where: { id }, data: { status: 'COMPLETE' } });
+}
+
+/**
+ * Send an order back to the kitchen to be re-cooked: reset all items to WAITING
+ * (clearing cook stamps) and reactivate the order, so the scheduler re-plans it
+ * and it reappears on the station KDS.
+ */
+export async function refireOrder(id: string, maxWaitSeconds = 20 * 60) {
+  const now = new Date();
+  await prisma.orderItem.updateMany({
+    where: { orderId: id },
+    data: { status: 'WAITING', actualStart: null, actualReady: null, plannedStart: null, batchId: null },
+  });
+  return prisma.order.update({
+    where: { id },
+    data: {
+      status: 'ACTIVE',
+      completedAt: null,
+      receivedAt: now,
+      deadlineAt: new Date(now.getTime() + maxWaitSeconds * 1000),
+      refiredCount: { increment: 1 },
+    },
+  });
+}
+
+/** The event-log timeline for one order's items (chronological). */
+export function listOrderEvents(orderId: string) {
+  return prisma.eventLog.findMany({
+    where: { orderItem: { orderId } },
+    orderBy: { at: 'asc' },
+  });
+}
+
 export function getItem(id: string) {
   return prisma.orderItem.findUnique({ where: { id }, include: { dish: true, order: true } });
 }
@@ -168,6 +217,14 @@ export interface ItemStatusPatch {
 
 export function setItemStatus(id: string, status: ItemStatus, patch: ItemStatusPatch = {}) {
   return prisma.orderItem.update({ where: { id }, data: { status, ...patch } });
+}
+
+/** Undo a done check: item READY → STARTED, clearing the ready stamp. */
+export function unreadyItem(id: string) {
+  return prisma.orderItem.update({
+    where: { id },
+    data: { status: 'STARTED', actualReady: null },
+  });
 }
 
 /** Items currently on a station screen (called or in progress). */
@@ -184,10 +241,63 @@ export function listActiveItemsByTables(tableNumbers: string[]) {
   return prisma.orderItem.findMany({
     where: {
       order: { tableNumber: { in: tableNumbers } },
-      status: { in: ['CALLED', 'STARTED', 'READY'] },
+      status: { in: ['WAITING', 'CALLED', 'STARTED', 'READY'] },
     },
-    include: { order: true },
+    include: { order: true, dish: true },
   });
+}
+
+/** Held items on a station (WAITING with a future planned start) — the UPCOMING list. */
+export function listStationUpcoming(stationId: string) {
+  return prisma.orderItem.findMany({
+    where: { stationId, status: 'WAITING' },
+    include: { dish: true, order: true },
+    orderBy: { plannedStart: 'asc' },
+  });
+}
+
+/** Active orders (with items + dishes) for the scheduler to (re)plan. */
+export function listSchedulableOrders() {
+  return prisma.order.findMany({
+    where: { status: 'ACTIVE' },
+    include: { items: { include: { dish: true } } },
+    orderBy: { receivedAt: 'asc' },
+  });
+}
+
+/** The full dish catalog (the engine's dishes). */
+export function listAllDishes() {
+  return prisma.dish.findMany();
+}
+
+/** All stations (for the settings page). */
+export function listStations() {
+  return prisma.station.findMany({ orderBy: { id: 'asc' } });
+}
+
+export function updateStationSettings(
+  id: string,
+  data: { name?: string; capacity?: number | null; active?: boolean },
+) {
+  return prisma.station.update({ where: { id }, data });
+}
+
+export function updateDishSettings(
+  id: string,
+  data: {
+    prepSeconds?: number;
+    canBatch?: boolean;
+    maxBatch?: number;
+    holdWarmSeconds?: number;
+    stationId?: string;
+  },
+) {
+  return prisma.dish.update({ where: { id }, data });
+}
+
+/** Persist a scheduler decision on an item (status transition + planned start). */
+export function setItemPlan(id: string, data: { status?: ItemStatus; plannedStart?: Date | null }) {
+  return prisma.orderItem.update({ where: { id }, data });
 }
 
 // ============================================================

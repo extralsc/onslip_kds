@@ -10,6 +10,7 @@ import { registerApiRoutes } from './http/routes.js';
 import { ConfigService } from './config/config-service.js';
 import { IngestionService } from './services/ingestion-service.js';
 import { StatusService } from './services/status-service.js';
+import { SchedulerService } from './services/scheduler-service.js';
 
 /**
  * End-to-end smoke: one order driven through the entire dumb-KDS loop over the
@@ -50,7 +51,8 @@ describe('end-to-end (HTTP + WebSocket)', () => {
     broadcaster = attachRealtime(app, env);
     const ingestion = new IngestionService(config, broadcaster);
     const status = new StatusService(broadcaster);
-    registerApiRoutes(app, { ingestion, status });
+    const scheduler = new SchedulerService(config, broadcaster);
+    registerApiRoutes(app, { ingestion, status, scheduler });
 
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as AddressInfo;

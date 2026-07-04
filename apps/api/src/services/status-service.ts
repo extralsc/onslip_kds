@@ -27,6 +27,22 @@ export class StatusService {
     return view;
   }
 
+  /** Undo a done check on one item: READY → STARTED, back onto the station KDS. */
+  async unreadyItem(itemId: string): Promise<ItemView> {
+    const item = await this.requireItem(itemId);
+    if (item.status !== 'READY') {
+      throw new HttpError(409, 'not_ready', `item ${itemId} is not marked done`);
+    }
+    await repo.unreadyItem(itemId);
+    await repo.appendEvent({ orderItemId: itemId, type: 'UNREADY' });
+    // A completed table is no longer complete — put it back on the pass as active.
+    const order = await repo.getOrder(item.orderId);
+    if (order && order.status === 'COMPLETE') {
+      await repo.setOrderStatus(order.id, 'ACTIVE');
+    }
+    return this.afterItemChange(item.stationId, item.orderId, itemId, 'STARTED');
+  }
+
   /** Expo hands out a whole table: mark its orders + items SERVED. */
   async serveTable(tableNumber: string): Promise<{ served: number; orders: number }> {
     const orders = await repo.listOrdersByTable(tableNumber);
@@ -45,6 +61,21 @@ export class StatusService {
       await this.refreshPass();
     }
     return { served, orders: orders.length };
+  }
+
+  /** Undo a serve: put the order back on the pass (items SERVED → READY). */
+  async reopenOrder(orderId: string): Promise<{ reopened: boolean }> {
+    const order = await repo.getOrder(orderId);
+    if (!order) throw new HttpError(404, 'order_not_found', `order ${orderId} not found`);
+    await repo.reopenOrder(orderId);
+    await repo.appendEvent({ type: 'REOPENED', data: { orderId, table: order.tableNumber } });
+    this.broadcaster.toPass('table:reopened', { orderId, tableNumber: order.tableNumber });
+    await this.refreshPass();
+    // Refresh every station this order touches so all KDS stay in sync.
+    for (const stationId of new Set(order.items.map((i) => i.stationId))) {
+      await this.refreshStation(stationId);
+    }
+    return { reopened: true };
   }
 
   private async requireItem(itemId: string) {

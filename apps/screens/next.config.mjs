@@ -15,6 +15,16 @@ const nextConfig = {
   outputFileTracingRoot: repoRoot,
   // Don't 308-redirect `/socket.io/` — socket.io needs the trailing slash intact.
   skipTrailingSlashRedirect: true,
+  // Always serve the freshest bundle — the KDS is a live display, and stale
+  // caches made UI changes invisible without a hard refresh.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-store, must-revalidate' }],
+      },
+    ];
+  },
   async rewrites() {
     if (!isDev) return [];
     const to = (source, dest = source) => ({ source, destination: `${apiProxyTarget}${dest}` });

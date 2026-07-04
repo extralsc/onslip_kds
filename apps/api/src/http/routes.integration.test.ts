@@ -7,6 +7,7 @@ import { registerApiRoutes } from './routes.js';
 import { ConfigService } from '../config/config-service.js';
 import { IngestionService } from '../services/ingestion-service.js';
 import { StatusService } from '../services/status-service.js';
+import { SchedulerService } from '../services/scheduler-service.js';
 import { RecordingBroadcaster } from '../realtime/broadcaster.js';
 
 describe('http routes (integration)', () => {
@@ -25,9 +26,10 @@ describe('http routes (integration)', () => {
     await config.load();
     const ingestion = new IngestionService(config, broadcaster);
     const status = new StatusService(broadcaster);
+    const scheduler = new SchedulerService(config, broadcaster);
 
     app = buildServer(loadEnv({ NODE_ENV: 'test' } as NodeJS.ProcessEnv));
-    registerApiRoutes(app, { ingestion, status });
+    registerApiRoutes(app, { ingestion, status, scheduler });
     await app.ready();
   });
 

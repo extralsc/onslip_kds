@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { CheckIcon } from '@heroicons/react/20/solid';
 import { connectPass } from '@/lib/socket';
 import { getPassState, serveTable } from '@/lib/api';
 import { elapsedSeconds, mmss } from '@/lib/time';
 import type { ItemStatus, PassOrderView, PassState } from '@/lib/types';
+import { LiveDot, RefiredBadge } from './ui';
 
 /** Per-station readiness for a table — the cross-kitchen sync indicator. */
 function kitchenChips(order: PassOrderView) {
@@ -24,19 +27,15 @@ function kitchenChips(order: PassOrderView) {
   }));
 }
 
-const chipClass = (status: ItemStatus): string => {
-  switch (status) {
-    case 'READY':
-      return 'bg-go/20 text-go';
-    case 'STARTED':
-      return 'bg-fire/20 text-fire';
-    case 'CALLED':
-      return 'bg-neutral-700 text-neutral-100';
-    case 'SERVED':
-      return 'bg-neutral-800 text-neutral-500';
-    default:
-      return 'bg-neutral-800 text-neutral-400';
-  }
+/** Human status label + colour per item state. */
+const STATUS_META: Record<ItemStatus, { label: string; dot: string; text: string }> = {
+  WAITING: { label: 'held', dot: 'bg-neutral-600', text: 'text-neutral-400' },
+  CALLED: { label: 'firing', dot: 'bg-neutral-300', text: 'text-neutral-200' },
+  STARTED: { label: 'cooking', dot: 'bg-fire', text: 'text-fire' },
+  READY: { label: 'ready', dot: 'bg-go', text: 'text-go' },
+  SERVED: { label: 'served', dot: 'bg-neutral-700', text: 'text-neutral-500' },
+  HELD: { label: 'hold', dot: 'bg-neutral-600', text: 'text-neutral-400' },
+  VOIDED: { label: 'void', dot: 'bg-neutral-700', text: 'text-neutral-500' },
 };
 
 export function PassView() {
@@ -114,13 +113,17 @@ export function PassView() {
               {station} <span className="font-bold text-fire">{n}</span>
             </span>
           ))}
-          <span className={`font-semibold ${connected ? 'text-go' : 'text-neutral-500'}`}>
-            {connected ? '● live' : '○ …'}
-          </span>
+          <Link href="/history" className="rounded-lg bg-neutral-800 px-3 py-1 font-semibold hover:bg-neutral-700">
+            History
+          </Link>
+          <Link href="/settings" className="rounded-lg bg-neutral-800 px-3 py-1 font-semibold hover:bg-neutral-700">
+            Settings
+          </Link>
+          <LiveDot connected={connected} />
         </div>
       </header>
 
-      {sorted.length === 0 && <p className="text-neutral-600">No active tables.</p>}
+      {sorted.length === 0 && <p className="text-neutral-500">No active tables.</p>}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {sorted.map((o) => {
@@ -129,10 +132,13 @@ export function PassView() {
           return (
             <div
               key={o.id}
-              className={`rounded-2xl bg-neutral-900 p-4 ${complete ? 'ring-2 ring-go' : ''}`}
+              className={`rounded-2xl border border-neutral-800 bg-neutral-900 p-4 shadow-lg shadow-black/20 ${complete ? 'ring-2 ring-go' : ''}`}
             >
               <div className="flex items-baseline justify-between">
-                <div className="text-2xl font-bold">Table {o.tableNumber}</div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">Table {o.tableNumber}</span>
+                  <RefiredBadge count={o.refiredCount} />
+                </div>
                 <div className="font-mono text-xl tabular-nums text-neutral-400">{mmss(wait)}</div>
               </div>
 
@@ -146,23 +152,36 @@ export function PassView() {
                     }`}
                     title={k.done ? 'ready' : 'still cooking'}
                   >
-                    {k.station} {k.done ? '✓' : `${k.ready}/${k.total}`}
+                    {k.station}{' '}
+                    {k.done ? (
+                      <CheckIcon className="inline h-4 w-4 align-text-bottom" />
+                    ) : (
+                      `${k.ready}/${k.total}`
+                    )}
                   </span>
                 ))}
               </div>
 
-              {/* Per-dish detail. */}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {o.items.map((it) => (
-                  <span
-                    key={it.id}
-                    className={`rounded-md px-2 py-0.5 text-xs font-medium ${chipClass(it.status)}`}
-                    title={`${it.stationId} · ${it.status}`}
-                  >
-                    {it.dishName}
-                    {it.unmapped && <span className="ml-1 text-warn">*</span>}
-                  </span>
-                ))}
+              {/* Per-dish status — where each kitchen item is right now. */}
+              <div className="mt-3 space-y-1">
+                {[...o.items]
+                  .sort((a, b) => a.stationId.localeCompare(b.stationId) || a.dishName.localeCompare(b.dishName))
+                  .map((it) => {
+                    const meta = STATUS_META[it.status];
+                    return (
+                      <div key={it.id} className="flex items-center gap-2 text-sm">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dot}`} />
+                        <span className="flex-1 truncate">
+                          {it.dishName}
+                          {it.unmapped && <span className="text-warn"> *</span>}
+                        </span>
+                        <span className={`font-semibold ${meta.text}`}>{meta.label}</span>
+                        <span className="w-20 shrink-0 text-right text-xs capitalize text-neutral-500">
+                          {it.stationId}
+                        </span>
+                      </div>
+                    );
+                  })}
               </div>
 
               <button

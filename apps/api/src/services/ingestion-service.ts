@@ -3,7 +3,6 @@ import type { KitchenTicket, OnslipOrder } from '@kds/core';
 import type { ConfigService } from '../config/config-service.js';
 import type { Broadcaster } from '../realtime/broadcaster.js';
 import * as repo from '../db/repositories.js';
-import { stationState } from '../views.js';
 
 export type IngestResult =
   | { status: 'ingested'; orderId: string; itemCount: number; unmapped: string[] }
@@ -11,11 +10,11 @@ export type IngestResult =
   | { status: 'skipped'; reason: string };
 
 /**
- * Ingest an Onslip order into the KDS (Step-1 "dumb" mode): normalize via the
- * core adapter, persist (never drop, dedupe on order id, carry the unmapped
- * flag), route each item to its station, and announce it to the station screen
- * IMMEDIATELY (no backward planning yet — that arrives in Step 2). Every
- * transition is written to the append-only event log.
+ * Ingest an Onslip order into the KDS: normalize via the core adapter, persist
+ * (never drop, dedupe on order id, carry the unmapped flag), route each item to
+ * its station, and log ORDER_INGESTED. Items land as WAITING — the
+ * SchedulerService (the dirigent) decides when each dish fires so a table's
+ * kitchens finish together. The caller triggers a replan after ingest.
  */
 export class IngestionService {
   constructor(
@@ -70,27 +69,11 @@ export class IngestionService {
       }),
     });
 
-    // Step-1 dumb mode: announce every item to its station immediately.
-    const stationIds = new Set<string>();
-    for (const it of order.items) {
-      stationIds.add(dishById.get(it.dishId)!.stationId);
-      await repo.setItemStatus(it.id, 'CALLED');
-      await repo.appendEvent({ orderItemId: it.id, type: 'CALLED', data: { mode: 'dumb-immediate' } });
-    }
+    // Items are persisted as WAITING (schema default). The scheduler decides
+    // when each dish fires so the table's kitchens finish together.
     await repo.appendEvent({
       type: 'ORDER_INGESTED',
       data: { orderId: order.id, table: order.tableNumber, unmapped: unmappedProducts },
-    });
-
-    // Broadcast the fresh state to each affected station + the pass.
-    for (const stationId of stationIds) {
-      this.broadcaster.toStation(stationId, 'station:state', await stationState(stationId));
-    }
-    this.broadcaster.toPass('pass:order', {
-      orderId: order.id,
-      tableNumber: order.tableNumber,
-      itemCount: order.items.length,
-      unmapped: unmappedProducts,
     });
 
     return {

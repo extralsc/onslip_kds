@@ -16,6 +16,8 @@ export interface ItemView {
   prepSeconds: number;
   comment: string | null;
   unmapped: boolean;
+  /** How many times this item's order was sent back to the kitchen. */
+  refiredCount: number;
   actualStart: string | null;
   actualReady: string | null;
 }
@@ -32,36 +34,83 @@ export function itemView(item: ItemRecord): ItemView {
     prepSeconds: item.dish.prepSeconds,
     comment: item.comment,
     unmapped: item.unmapped,
+    refiredCount: item.order.refiredCount,
     actualStart: item.actualStart?.toISOString() ?? null,
     actualReady: item.actualReady?.toISOString() ?? null,
   };
 }
 
+/** A held dish waiting for its scheduled start (the UPCOMING list). */
+export interface UpcomingView {
+  id: string;
+  tableNumber: string;
+  dishName: string;
+  startAt: string | null;
+  /** Why it's held — the dish/kitchen the table is syncing to. */
+  reason: string | null;
+}
+
+/** What another kitchen is doing for a table (cross-kitchen status). */
+export interface SiblingView {
+  stationId: string;
+  dishName: string;
+  status: ItemStatus;
+}
+
 export interface StationStatePayload {
   stationId: string;
   items: ItemView[];
-  /** tableNumber → the OTHER stations this table still has active dishes on. */
-  siblings: Record<string, string[]>;
+  upcoming: UpcomingView[];
+  /** tableNumber → what the OTHER kitchens are running for this table. */
+  siblings: Record<string, SiblingView[]>;
 }
 
-/** A station screen's full state: its items + cross-kitchen awareness per table. */
+/** A station screen's full state: its items, held dishes, and cross-kitchen status. */
 export async function stationState(stationId: string): Promise<StationStatePayload> {
   const items = (await repo.listStationItems(stationId)).map(itemView);
-  const tables = [...new Set(items.map((i) => i.tableNumber))];
-  const siblings: Record<string, string[]> = {};
-  if (tables.length) {
-    const active = await repo.listActiveItemsByTables(tables);
-    const byTable = new Map<string, Set<string>>();
-    for (const it of active) {
-      let set = byTable.get(it.order.tableNumber);
-      if (!set) byTable.set(it.order.tableNumber, (set = new Set()));
-      set.add(it.stationId);
-    }
-    for (const t of tables) {
-      siblings[t] = [...(byTable.get(t) ?? [])].filter((s) => s !== stationId);
-    }
+  const held = await repo.listStationUpcoming(stationId);
+  const tables = [
+    ...new Set([...items.map((i) => i.tableNumber), ...held.map((h) => h.order.tableNumber)]),
+  ];
+
+  const active = tables.length ? await repo.listActiveItemsByTables(tables) : [];
+  const byTable = new Map<string, typeof active>();
+  for (const it of active) {
+    const arr = byTable.get(it.order.tableNumber) ?? [];
+    arr.push(it);
+    byTable.set(it.order.tableNumber, arr);
   }
-  return { stationId, items, siblings };
+
+  // What the OTHER kitchens are running for each table.
+  const siblings: Record<string, SiblingView[]> = {};
+  for (const t of tables) {
+    siblings[t] = (byTable.get(t) ?? [])
+      .filter((it) => it.stationId !== stationId)
+      .map((it) => ({ stationId: it.stationId, dishName: it.dish.name, status: it.status }));
+  }
+
+  // Held dishes with the reason (the table's slowest dish sets the meal time).
+  const upcoming: UpcomingView[] = held.map((it) => {
+    const sibs = byTable.get(it.order.tableNumber) ?? [];
+    const driver = sibs
+      .filter((s) => s.id !== it.id)
+      .reduce<(typeof sibs)[number] | undefined>(
+        (a, b) => (b.dish.prepSeconds > (a?.dish.prepSeconds ?? -1) ? b : a),
+        undefined,
+      );
+    const reason = driver
+      ? `waiting for ${driver.dish.name}${driver.stationId !== stationId ? ` · ${driver.stationId}` : ''}`
+      : null;
+    return {
+      id: it.id,
+      tableNumber: it.order.tableNumber,
+      dishName: it.dish.name,
+      startAt: it.plannedStart?.toISOString() ?? null,
+      reason,
+    };
+  });
+
+  return { stationId, items, upcoming, siblings };
 }
 
 export interface PassItemView {
@@ -79,7 +128,114 @@ export interface PassOrderView {
   tableNumber: string;
   receivedAt: string;
   status: OrderStatus;
+  refiredCount: number;
   items: PassItemView[];
+}
+
+export interface HistoryItemView {
+  id: string;
+  dishName: string;
+  stationId: string;
+  status: ItemStatus;
+  actualStart: string | null;
+  actualReady: string | null;
+}
+
+export interface HistoryOrderView {
+  id: string;
+  tableNumber: string;
+  status: OrderStatus;
+  receivedAt: string;
+  completedAt: string | null;
+  refiredCount: number;
+  items: HistoryItemView[];
+}
+
+/** Recent orders (all statuses) with their timeline — for the history view. */
+export async function historyView(limit = 50): Promise<HistoryOrderView[]> {
+  const orders = await repo.listRecentOrders(limit);
+  return orders.map((o) => ({
+    id: o.id,
+    tableNumber: o.tableNumber,
+    status: o.status,
+    receivedAt: o.receivedAt.toISOString(),
+    completedAt: o.completedAt?.toISOString() ?? null,
+    refiredCount: o.refiredCount,
+    items: o.items.map((it) => ({
+      id: it.id,
+      dishName: it.dish.name,
+      stationId: it.stationId,
+      status: it.status,
+      actualStart: it.actualStart?.toISOString() ?? null,
+      actualReady: it.actualReady?.toISOString() ?? null,
+    })),
+  }));
+}
+
+export interface StationSettingView {
+  id: string;
+  name: string;
+  capacity: number | null;
+  active: boolean;
+  screen: string | null;
+  outsideKitchenPlanning: boolean;
+  dishCount: number;
+}
+
+export interface DishSettingView {
+  id: string;
+  name: string;
+  stationId: string;
+  productGroup: number | null;
+  prepSeconds: number;
+  canBatch: boolean;
+  maxBatch: number;
+  holdWarmSeconds: number;
+  source: string;
+}
+
+export interface SettingsPayload {
+  stations: StationSettingView[];
+  dishes: DishSettingView[];
+  config: { version: number; updatedAt: string } | null;
+}
+
+/** Everything on the settings page: stations, the dish catalog, config meta. */
+export async function settingsView(): Promise<SettingsPayload> {
+  const [stations, dishes, config] = await Promise.all([
+    repo.listStations(),
+    repo.listAllDishes(),
+    repo.getActiveConfig(),
+  ]);
+
+  const dishCount = new Map<string, number>();
+  for (const d of dishes) dishCount.set(d.stationId, (dishCount.get(d.stationId) ?? 0) + 1);
+
+  return {
+    stations: stations.map((s) => ({
+      id: s.id,
+      name: s.name,
+      capacity: s.capacity,
+      active: s.active,
+      screen: s.screen,
+      outsideKitchenPlanning: s.outsideKitchenPlanning,
+      dishCount: dishCount.get(s.id) ?? 0,
+    })),
+    dishes: dishes
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        stationId: d.stationId,
+        productGroup: d.productGroup,
+        prepSeconds: d.prepSeconds,
+        canBatch: d.canBatch,
+        maxBatch: d.maxBatch,
+        holdWarmSeconds: d.holdWarmSeconds,
+        source: d.source,
+      }))
+      .sort((a, b) => a.stationId.localeCompare(b.stationId) || a.name.localeCompare(b.name)),
+    config: config ? { version: config.version, updatedAt: config.changedAt.toISOString() } : null,
+  };
 }
 
 /** All active orders for the pass view, oldest first (longest wait on top). */
@@ -90,6 +246,7 @@ export async function passView(): Promise<PassOrderView[]> {
     tableNumber: o.tableNumber,
     receivedAt: o.receivedAt.toISOString(),
     status: o.status,
+    refiredCount: o.refiredCount,
     items: o.items.map((it) => ({
       id: it.id,
       dishId: it.dishId,

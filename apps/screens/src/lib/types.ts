@@ -20,15 +20,31 @@ export interface ItemView {
   prepSeconds: number;
   comment: string | null;
   unmapped: boolean;
+  refiredCount: number;
   actualStart: string | null;
   actualReady: string | null;
+}
+
+export interface UpcomingView {
+  id: string;
+  tableNumber: string;
+  dishName: string;
+  startAt: string | null;
+  reason: string | null;
+}
+
+export interface SiblingView {
+  stationId: string;
+  dishName: string;
+  status: ItemStatus;
 }
 
 export interface StationState {
   stationId: string;
   items: ItemView[];
-  /** tableNumber → other stations this table still has active dishes on. */
-  siblings?: Record<string, string[]>;
+  upcoming?: UpcomingView[];
+  /** tableNumber → what the other kitchens are running for this table. */
+  siblings?: Record<string, SiblingView[]>;
 }
 
 export interface PassItemView {
@@ -46,9 +62,61 @@ export interface PassOrderView {
   tableNumber: string;
   receivedAt: string;
   status: 'ACTIVE' | 'COMPLETE' | 'SERVED' | 'CANCELLED';
+  refiredCount: number;
   items: PassItemView[];
 }
 
 export interface PassState {
   orders: PassOrderView[];
+}
+
+export interface HistoryItemView {
+  id: string;
+  dishName: string;
+  stationId: string;
+  status: ItemStatus;
+  actualStart: string | null;
+  actualReady: string | null;
+}
+
+export interface HistoryOrderView {
+  id: string;
+  tableNumber: string;
+  status: 'ACTIVE' | 'COMPLETE' | 'SERVED' | 'CANCELLED';
+  receivedAt: string;
+  completedAt: string | null;
+  refiredCount: number;
+  items: HistoryItemView[];
+}
+
+export interface HistoryState {
+  orders: HistoryOrderView[];
+}
+
+export interface StationSettingView {
+  id: string;
+  name: string;
+  capacity: number | null;
+  active: boolean;
+  screen: string | null;
+  outsideKitchenPlanning: boolean;
+  dishCount: number;
+}
+
+export interface DishSettingView {
+  id: string;
+  name: string;
+  stationId: string;
+  productGroup: number | null;
+  prepSeconds: number;
+  canBatch: boolean;
+  maxBatch: number;
+  holdWarmSeconds: number;
+  source: string;
+}
+
+export interface SettingsState {
+  stations: StationSettingView[];
+  dishes: DishSettingView[];
+  config: { version: number; updatedAt: string } | null;
 }

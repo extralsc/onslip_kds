@@ -71,6 +71,8 @@ model Order {
   status          OrderStatus      @default(ACTIVE)
   priority        Int              @default(0)
   completedAt     DateTime?
+  /// How many times this order was sent back to the kitchen (re-fired).
+  refiredCount    Int              @default(0)
   createdAt       DateTime         @default(now())
   items           OrderItem[]
 
