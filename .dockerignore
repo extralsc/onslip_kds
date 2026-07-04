@@ -1,0 +1,16 @@
+# Build context is the repo root (shared by the api + screens Dockerfiles).
+# Ship only source + manifests — never local installs, builds, or secrets.
+
+**/node_modules
+.pnpm-store
+**/dist
+**/.next
+**/.turbo
+**/.env
+**/.env.*
+!**/.env.example
+example/
+*.zip
+.git
+.serena
+.claude

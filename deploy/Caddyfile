@@ -1,0 +1,19 @@
+# Single-origin reverse proxy for the KDS (LAN, no internet required).
+# API + WebSocket paths go to the backend; everything else to the screens app.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	# Backend HTTP routes + Socket.IO (note: /pass/state is API, /pass is a screen).
+	@api path /health /orders /orders/* /items/* /tables/* /stations/* /pass/state /socket.io/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	# Kiosk screens (Next.js).
+	handle {
+		reverse_proxy screens:3000
+	}
+}
