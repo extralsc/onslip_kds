@@ -110,8 +110,8 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - [x] Seed script (`prisma/seed.ts` + `db:seed`/`db:seed:demo`): seeds pilot config + stations; `--demo` replays `data/` as a demo feed. Verified: config v1 (5 stations) + 59 orders / 201 items ingested (6 drinks-only skipped) — matches the regression counts.
 - [x] `docker-compose.prod.yml` (postgres + api + screens + caddy, LAN/no-internet) + `apps/api/Dockerfile` (verified builds) + `apps/screens/Dockerfile` (Next standalone) + `deploy/Caddyfile` (single-origin: API/socket.io → api, else → screens) + `.dockerignore`. Screens `output: 'standalone'` + `outputFileTracingRoot`; socket client uses same-origin relative URL behind Caddy.
 - [x] End-to-end smoke (`e2e.integration.test.ts`): one order through the whole loop over the real HTTP API + live WebSocket — POST /orders → station `CALLED` push → Start → Ready → `table:complete` + station cleared → Served → off the pass + DB `SERVED`. Passes.
-- [ ] README run instructions (dev + prod)
-- [ ] (optional) CI workflow: typecheck + test
+- [x] README run instructions (dev + prod) — full `README.md`: layout, what Step 1 does, dev run (db:up → deploy → seed:demo → dev), fixture vs live, prod compose, scripts table, tests.
+- [x] CI workflow (`.github/workflows/ci.yml`): Postgres service → install → prisma generate → build → typecheck → migrate deploy → unit tests → integration tests. Verified the sequence locally via the turbo pipeline (build/typecheck/test all green).
 
 ---
 
@@ -135,3 +135,4 @@ All tickets complete · avg wait ≈ **9:30** · max wait ≈ **21 min** · **0 
 - _it16_: Phase 4 start — `prisma/seed.ts` (+ `db:seed`/`db:seed:demo` + prisma.seed hook). Seeds pilot config/stations; `--demo` replays the journal. Verified against Postgres: config v1 + 59 orders / 201 items (6 drinks-only skipped) — matches regression. Next: production `docker-compose` (backend + postgres + caddy).
 - _it17_: Production deploy — `docker-compose.prod.yml` (postgres+api+screens+caddy), `apps/api/Dockerfile` (**image builds green**), `apps/screens/Dockerfile` (Next standalone), `deploy/Caddyfile` (single-origin routing), `.dockerignore`. Screens → standalone output + monorepo tracing + same-origin relative socket URL. Compose validates. Next: end-to-end smoke (boot stack, replay tickets, drive Start→Ready→Served).
 - _it18_: End-to-end smoke — `e2e.integration.test.ts` drives one order through the whole loop over the real HTTP API + live Socket.IO (ingest→CALLED push→Start→Ready→table:complete+station cleared→Served→gone from pass + DB SERVED). Fixed a socket race (assert final state via HTTP). **58 tests green** (32 core, 6 api unit, 20 api integration). Next: README run instructions, then CI.
+- _it19_: README (dev + prod run instructions, scripts, tests) + `.github/workflows/ci.yml` (Postgres service → install → generate → build → typecheck → migrate → unit → integration). Verified the turbo pipeline locally (build/typecheck/test green). **ALL CHECKLIST TASKS COMPLETE — Step 1 done. Loop stopped.**
