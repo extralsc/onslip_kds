@@ -95,7 +95,7 @@ export class SchedulerService {
           plannedStart: it.plannedStart ? toSec(it.plannedStart) : null,
           actualStart: it.actualStart ? toSec(it.actualStart) : null,
           actualReady: it.actualReady ? toSec(it.actualReady) : null,
-          batchId: null,
+          batchId: null, // engine re-forms batches each replan (batchId is a DB FK)
           comment: it.comment ?? undefined,
         })),
       };

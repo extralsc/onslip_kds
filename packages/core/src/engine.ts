@@ -191,7 +191,9 @@ export class KitchenEngine {
       for (const it of o.items)
         if (it.status === 'WAITING' || it.status === 'CALLED') {
           it.plannedStart = mealTime.get(o.id)! - this.dish(it.dishId).prepSeconds;
-          it.batchId = null;
+          // Re-batching only re-plans not-yet-fired dishes; a batch that already
+          // fired stays grouped so it keeps cooking as one load (not re-split).
+          if (it.status === 'WAITING') it.batchId = null;
           pending.push(it);
         }
 
@@ -324,8 +326,12 @@ export class KitchenEngine {
   //  tables. It's a PREFERENCE, not an absolute — the greedy loop still fills every
   //  free slot, so a table splits only when capacity genuinely forces it. (A strict
   //  "wait for the whole load" rule was tried and rejected: it livelocks a large
-  //  table under a saturated station — see engine.committed.test.ts. Deadlines are
-  //  guarded by the liveness warning; finish-together by resyncTableAfterCapacity.)
+  //  table under a saturated station — see engine.committed.test.ts.)
+  //
+  //  BATCH = ONE SLOT: a batch of identical batchable dishes cooks TOGETHER (a cook
+  //  makes them in one go), so it occupies a single slot, not N. That's why a
+  //  table's 6 salads fire together instead of dribbling over a 4-cap cold station.
+  //  Deadlines are guarded by the warning; finish-together by resyncTableAfterCapacity.
   // ------------------------------------------------------------
   private applyStationCapacity(pending: OrderItem[], now: number): void {
     // A table is "committed" once any of its dishes is cooking or plated.
@@ -335,24 +341,52 @@ export class KitchenEngine {
         committed.add(o.id);
 
     for (const [stationId, station] of this.stations) {
-      // Slots already busy with dishes that are cooking right now.
+      // Slots already busy with dishes that are cooking right now (a running batch
+      // shares one slot — dedupe by batchId).
       const slots: number[] = [];
+      const busyBatch = new Set<string>();
       for (const o of this.orders.values())
         for (const it of o.items)
-          if (it.status === 'STARTED' && this.dish(it.dishId).stationId === stationId)
+          if (it.status === 'STARTED' && this.dish(it.dishId).stationId === stationId) {
+            if (it.batchId) {
+              if (busyBatch.has(it.batchId)) continue;
+              busyBatch.add(it.batchId);
+            }
             slots.push((it.actualStart ?? now) + this.dish(it.dishId).prepSeconds);
+          }
       while (slots.length < station.capacity) slots.push(0); // free
       slots.sort((a, b) => a - b);
 
+      // Build cook UNITS: a batch is one unit (one slot); unbatched dishes are their
+      // own unit.
       const onStation = pending.filter((i) => this.dish(i.dishId).stationId === stationId);
-      // Each table's earliest planned start — orders the tables while keeping a
-      // table's own dishes together (contiguous), so slots go table-by-table.
-      const tableStart = new Map<string, number>();
+      const batches = new Map<string, OrderItem[]>();
+      const units: { items: OrderItem[]; prep: number; planned: number; orderId: string }[] = [];
       for (const it of onStation) {
-        const cur = tableStart.get(it.orderId);
-        if (cur === undefined || it.plannedStart! < cur) tableStart.set(it.orderId, it.plannedStart!);
+        if (it.batchId) {
+          const arr = batches.get(it.batchId);
+          if (arr) arr.push(it);
+          else batches.set(it.batchId, [it]);
+        } else {
+          units.push({ items: [it], prep: this.dish(it.dishId).prepSeconds, planned: it.plannedStart!, orderId: it.orderId });
+        }
       }
-      const here = onStation.sort((a, b) => {
+      for (const members of batches.values())
+        units.push({
+          items: members,
+          prep: this.dish(members[0]!.dishId).prepSeconds,
+          planned: Math.min(...members.map((m) => m.plannedStart!)),
+          orderId: members[0]!.orderId,
+        });
+
+      // Order units: committed first, then the table's earliest start (cohesion),
+      // then planned start.
+      const tableStart = new Map<string, number>();
+      for (const u of units) {
+        const cur = tableStart.get(u.orderId);
+        if (cur === undefined || u.planned < cur) tableStart.set(u.orderId, u.planned);
+      }
+      units.sort((a, b) => {
         const ca = committed.has(a.orderId) ? 0 : 1;
         const cb = committed.has(b.orderId) ? 0 : 1;
         if (ca !== cb) return ca - cb; // committed tables win the slot
@@ -360,25 +394,27 @@ export class KitchenEngine {
         const tb = tableStart.get(b.orderId)!;
         if (ta !== tb) return ta - tb; // earliest table first
         if (a.orderId !== b.orderId) return a.orderId < b.orderId ? -1 : 1; // keep a table together
-        return a.plannedStart! - b.plannedStart!; // within a table, by dish start
+        return a.planned - b.planned;
       });
 
-      for (const it of here) {
-        const t = this.dish(it.dishId).prepSeconds;
+      for (const u of units) {
         slots.sort((a, b) => a - b);
         const freeFrom = slots[0]!;
-        const start = Math.max(it.plannedStart!, freeFrom);
-        if (start > it.plannedStart!) {
-          it.plannedStart = start; // the queue forces a delay
-          const o = this.orders.get(it.orderId)!;
-          if (start + t > o.deadline && !this.loggedWarnings.has(it.id)) {
-            this.loggedWarnings.add(it.id);
-            this.log(
-              `${mmss(now)}  WARNING   table ${o.tableNumber}: ${this.dish(it.dishId).name} may blow its deadline (${station.name} full)`,
-            );
+        const start = Math.max(u.planned, freeFrom);
+        for (const it of u.items) {
+          const orig = it.plannedStart!;
+          it.plannedStart = start; // batch members share the load's start
+          if (start > orig) {
+            const o = this.orders.get(it.orderId)!;
+            if (start + u.prep > o.deadline && !this.loggedWarnings.has(it.id)) {
+              this.loggedWarnings.add(it.id);
+              this.log(
+                `${mmss(now)}  WARNING   table ${o.tableNumber}: ${this.dish(it.dishId).name} may blow its deadline (${station.name} full)`,
+              );
+            }
           }
         }
-        slots[0] = start + t; // slot busy until this dish is done
+        slots[0] = start + u.prep; // one slot for the whole unit (batch cooks together)
       }
     }
   }

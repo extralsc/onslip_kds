@@ -21,6 +21,7 @@ export interface ItemView {
   comment: string | null;
   unmapped: boolean;
   refiredCount: number;
+  receivedAt: string;
   actualStart: string | null;
   actualReady: string | null;
 }
@@ -31,6 +32,7 @@ export interface UpcomingView {
   dishName: string;
   startAt: string | null;
   reason: string | null;
+  receivedAt: string;
 }
 
 export interface SiblingView {

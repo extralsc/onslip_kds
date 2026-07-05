@@ -7,7 +7,7 @@ import { CheckCircleIcon, ClockIcon } from '@heroicons/react/20/solid';
 import { connectStation } from '@/lib/socket';
 import { getStationState, readyItem, startItem } from '@/lib/api';
 import { playPing } from '@/lib/ping';
-import { elapsedSeconds, mmss } from '@/lib/time';
+import { elapsedSeconds, hhmm, mmss } from '@/lib/time';
 import type { ItemStatus, ItemView, SiblingView, StationState, UpcomingView } from '@/lib/types';
 import { LiveDot, RefiredBadge } from './ui';
 
@@ -18,6 +18,7 @@ interface TableGroup {
   unmapped: boolean;
   refiredCount: number;
   comments: string[];
+  receivedAt: string;
   earliestStart: string | null;
   maxPrepSeconds: number;
 }
@@ -27,10 +28,11 @@ function groupByTable(items: ItemView[]): TableGroup[] {
   for (const it of items) {
     let g = map.get(it.tableNumber);
     if (!g) {
-      g = { tableNumber: it.tableNumber, ids: [], dishes: [], unmapped: false, refiredCount: 0, comments: [], earliestStart: null, maxPrepSeconds: 0 };
+      g = { tableNumber: it.tableNumber, ids: [], dishes: [], unmapped: false, refiredCount: 0, comments: [], receivedAt: it.receivedAt, earliestStart: null, maxPrepSeconds: 0 };
       map.set(it.tableNumber, g);
     }
     g.ids.push(it.id);
+    if (it.receivedAt < g.receivedAt) g.receivedAt = it.receivedAt;
     if (it.unmapped) g.unmapped = true;
     if (it.refiredCount > g.refiredCount) g.refiredCount = it.refiredCount;
     if (it.comment && !g.comments.includes(it.comment)) g.comments.push(it.comment);
@@ -40,9 +42,16 @@ function groupByTable(items: ItemView[]): TableGroup[] {
     if (d) d.count += 1;
     else g.dishes.push({ name: it.dishName, count: 1 });
   }
-  // Stable order so dishes/cards don't reshuffle on every update.
   for (const g of map.values()) g.dishes.sort((a, b) => a.name.localeCompare(b.name));
-  return [...map.values()].sort((a, b) => a.tableNumber.localeCompare(b.tableNumber, undefined, { numeric: true }));
+  // Arrival order — oldest first, so new tickets APPEND at the end and never
+  // shove the queue around. (Ties break on table number for stability.)
+  return [...map.values()].sort((a, b) =>
+    a.receivedAt < b.receivedAt
+      ? -1
+      : a.receivedAt > b.receivedAt
+        ? 1
+        : a.tableNumber.localeCompare(b.tableNumber, undefined, { numeric: true }),
+  );
 }
 
 interface UpcomingGroup {
@@ -51,6 +60,7 @@ interface UpcomingGroup {
   dishes: { name: string; count: number }[];
   startAt: string | null;
   reason: string | null;
+  receivedAt: string;
 }
 
 function groupUpcoming(items: UpcomingView[]): UpcomingGroup[] {
@@ -58,10 +68,11 @@ function groupUpcoming(items: UpcomingView[]): UpcomingGroup[] {
   for (const it of items) {
     let g = map.get(it.tableNumber);
     if (!g) {
-      g = { tableNumber: it.tableNumber, ids: [], dishes: [], startAt: it.startAt, reason: it.reason };
+      g = { tableNumber: it.tableNumber, ids: [], dishes: [], startAt: it.startAt, reason: it.reason, receivedAt: it.receivedAt };
       map.set(it.tableNumber, g);
     }
     g.ids.push(it.id);
+    if (it.receivedAt < g.receivedAt) g.receivedAt = it.receivedAt;
     if (it.startAt && (!g.startAt || it.startAt < g.startAt)) g.startAt = it.startAt;
     const d = g.dishes.find((x) => x.name === it.dishName);
     if (d) d.count += 1;
@@ -186,8 +197,8 @@ export function StationScreen({ stationId }: { stationId: string }) {
                 key={cl.dish}
                 className="inline-flex items-center gap-2 rounded-lg bg-neutral-800 px-3 py-1.5"
               >
+                <span className="rounded bg-fire/20 px-1.5 py-0.5 text-sm font-black text-fire">{cl.count}×</span>
                 <span className="font-bold">{cl.dish}</span>
-                <span className="rounded bg-fire/20 px-1.5 py-0.5 text-sm font-black text-fire">×{cl.count}</span>
                 <span className="text-xs text-neutral-500">
                   {cl.tables
                     .slice()
@@ -209,7 +220,7 @@ export function StationScreen({ stationId }: { stationId: string }) {
             const pct = Math.min(100, g.maxPrepSeconds ? (el / g.maxPrepSeconds) * 100 : 0);
             return (
               <Card key={g.tableNumber}>
-                <Head group={g} siblings={siblings[g.tableNumber] ?? []} stationId={stationId} right={<span className="font-mono text-3xl tabular-nums">{mmss(el)}</span>} />
+                <Head group={g} siblings={siblings[g.tableNumber] ?? []} stationId={stationId} nowMs={nowMs} right={<span className="font-mono text-3xl tabular-nums">{mmss(el)}</span>} />
                 <div className="mt-3 h-2 overflow-hidden rounded bg-neutral-800">
                   <div className="h-full rounded bg-go transition-[width]" style={{ width: `${pct}%` }} />
                 </div>
@@ -225,7 +236,7 @@ export function StationScreen({ stationId }: { stationId: string }) {
         <Grid>
           {fireNow.map((g) => (
             <Card key={g.tableNumber} highlight>
-              <Head group={g} siblings={siblings[g.tableNumber] ?? []} stationId={stationId} />
+              <Head group={g} siblings={siblings[g.tableNumber] ?? []} stationId={stationId} nowMs={nowMs} />
               {g.comments.length > 0 && (
                 <div className="mt-2 rounded bg-warn/20 px-3 py-2 font-semibold text-warn">{g.comments.join(' · ')}</div>
               )}
@@ -247,12 +258,15 @@ export function StationScreen({ stationId }: { stationId: string }) {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-xl font-bold text-neutral-300">Table {g.tableNumber}</div>
+                    <div className="text-xs tabular-nums text-neutral-500">
+                      in {hhmm(g.receivedAt)} · {mmss(elapsedSeconds(g.receivedAt, nowMs))} ago
+                    </div>
                     <ul className="mt-1 space-y-0.5 text-neutral-400">
                       {g.dishes.map((d) => (
                         <li key={d.name} className="flex items-center gap-2">
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-600" />
+                          {d.count > 1 && <span className="font-black text-fire">{d.count}×</span>}
                           {d.name}
-                          {d.count > 1 ? ` ×${d.count}` : ''}
                         </li>
                       ))}
                     </ul>
@@ -284,7 +298,7 @@ export function StationScreen({ stationId }: { stationId: string }) {
   );
 }
 
-function Head({ group, siblings, stationId, right }: { group: TableGroup; siblings: SiblingView[]; stationId: string; right?: React.ReactNode }) {
+function Head({ group, siblings, stationId, nowMs, right }: { group: TableGroup; siblings: SiblingView[]; stationId: string; nowMs: number; right?: React.ReactNode }) {
   return (
     <div>
       <div className="flex items-start justify-between gap-2">
@@ -293,13 +307,16 @@ function Head({ group, siblings, stationId, right }: { group: TableGroup; siblin
             <span className="text-2xl font-bold leading-tight">Table {group.tableNumber}</span>
             <RefiredBadge count={group.refiredCount} />
           </div>
+          <div className="mt-0.5 text-xs tabular-nums text-neutral-500">
+            in {hhmm(group.receivedAt)} · {mmss(elapsedSeconds(group.receivedAt, nowMs))} ago
+          </div>
           <ul className="mt-1.5 space-y-1 text-lg text-neutral-200">
             {group.dishes.map((d) => (
               <li key={d.name} className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-600" />
                 <span>
+                  {d.count > 1 && <span className="font-black text-fire">{d.count}× </span>}
                   {d.name}
-                  {d.count > 1 && <span className="text-neutral-400"> ×{d.count}</span>}
                 </span>
               </li>
             ))}

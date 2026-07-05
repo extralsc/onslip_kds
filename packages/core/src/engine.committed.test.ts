@@ -116,3 +116,33 @@ describe('table cohesion (capacity queue)', () => {
     expect(apiz.plannedStart!).toBeLessThanOrEqual(bpiz.plannedStart!);
   });
 });
+
+describe('batch cooks as one slot', () => {
+  it("a table's batchable dishes fire together instead of dribbling over capacity", () => {
+    // 6 salads on a 4-slot cold station. Un-batched they'd need 6 slots (4 now,
+    // 2 later). Batched, the whole load is one slot -> a single start time.
+    const SALAD: Dish[] = [
+      { id: 'salad', name: 'Salad', stationId: 'cold', prepSeconds: 240, canBatch: true, maxBatch: 6 },
+    ];
+    const COLD: Station[] = [{ id: 'cold', name: 'Cold', capacity: 4 }];
+    const engine = new KitchenEngine(SALAD, COLD, {
+      maxWaitSeconds: 30 * 60,
+      batchWindowSeconds: 240,
+      maxGapSeconds: 180,
+      onCallout: () => {},
+    });
+    engine.ingestOrder(
+      {
+        id: 'T',
+        tableNumber: 'T',
+        receivedAt: 0,
+        items: Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, orderId: 'T', dishId: 'salad' })),
+      },
+      0,
+    );
+    engine.tick(1);
+
+    const starts = new Set(engine.getOrder('T')!.items.map((i) => i.plannedStart));
+    expect(starts.size).toBe(1); // all 6 salads cook as one batch, one start
+  });
+});

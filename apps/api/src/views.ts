@@ -18,6 +18,8 @@ export interface ItemView {
   unmapped: boolean;
   /** How many times this item's order was sent back to the kitchen. */
   refiredCount: number;
+  /** When the order came in — for the "came in HH:MM · Xm ago" stamp + arrival order. */
+  receivedAt: string;
   actualStart: string | null;
   actualReady: string | null;
 }
@@ -35,6 +37,7 @@ export function itemView(item: ItemRecord): ItemView {
     comment: item.comment,
     unmapped: item.unmapped,
     refiredCount: item.order.refiredCount,
+    receivedAt: item.order.receivedAt.toISOString(),
     actualStart: item.actualStart?.toISOString() ?? null,
     actualReady: item.actualReady?.toISOString() ?? null,
   };
@@ -48,6 +51,7 @@ export interface UpcomingView {
   startAt: string | null;
   /** Why it's held — the dish/kitchen the table is syncing to. */
   reason: string | null;
+  receivedAt: string;
 }
 
 /** What another kitchen is doing for a table (cross-kitchen status). */
@@ -109,6 +113,7 @@ export async function stationState(stationId: string): Promise<StationStatePaylo
       dishName: it.dish.name,
       startAt: it.plannedStart?.toISOString() ?? null,
       reason,
+      receivedAt: it.order.receivedAt.toISOString(),
     };
   });
 

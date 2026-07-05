@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { CheckIcon, ClockIcon } from '@heroicons/react/20/solid';
 import { connectPass } from '@/lib/socket';
 import { getPassState, serveTable } from '@/lib/api';
-import { elapsedSeconds, mmss } from '@/lib/time';
+import { elapsedSeconds, hhmm, mmss } from '@/lib/time';
 import type { ItemStatus, PassOrderView, PassState } from '@/lib/types';
 import { LiveDot, RefiredBadge } from './ui';
 
@@ -28,6 +28,31 @@ function kitchenChips(order: PassOrderView) {
       total: s.total,
       done: s.total > 0 && s.ready === s.total,
     }));
+}
+
+/** Collapse identical dish + status + station items into one "×N" row. */
+function groupDishes(items: PassOrderView['items']) {
+  const m = new Map<
+    string,
+    { key: string; dishName: string; status: ItemStatus; stationId: string; unmapped: boolean; count: number }
+  >();
+  for (const it of items) {
+    const key = `${it.dishName}|${it.status}|${it.stationId}`;
+    const g = m.get(key) ?? {
+      key,
+      dishName: it.dishName,
+      status: it.status,
+      stationId: it.stationId,
+      unmapped: false,
+      count: 0,
+    };
+    g.count += 1;
+    if (it.unmapped) g.unmapped = true;
+    m.set(key, g);
+  }
+  return [...m.values()].sort(
+    (a, b) => a.stationId.localeCompare(b.stationId) || a.dishName.localeCompare(b.dishName),
+  );
 }
 
 /** Human status label + colour per item state. */
@@ -142,7 +167,10 @@ export function PassView() {
                   <span className="text-2xl font-bold">Table {o.tableNumber}</span>
                   <RefiredBadge count={o.refiredCount} />
                 </div>
-                <div className="font-mono text-xl tabular-nums text-neutral-400">{mmss(wait)}</div>
+                <div className="text-right font-mono tabular-nums">
+                  <div className="text-xs text-neutral-500">in {hhmm(o.receivedAt)}</div>
+                  <div className="text-xl text-neutral-300">{mmss(wait)}</div>
+                </div>
               </div>
 
               {/* Cross-kitchen sync: which stations are done vs still cooking. */}
@@ -165,26 +193,25 @@ export function PassView() {
                 ))}
               </div>
 
-              {/* Per-dish status — where each kitchen item is right now. */}
+              {/* Per-dish status — identical dish+state collapsed to one "×N" row. */}
               <div className="mt-3 space-y-1">
-                {[...o.items]
-                  .sort((a, b) => a.stationId.localeCompare(b.stationId) || a.dishName.localeCompare(b.dishName))
-                  .map((it) => {
-                    const meta = STATUS_META[it.status];
-                    return (
-                      <div key={it.id} className="flex items-center gap-2 text-sm">
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dot}`} />
-                        <span className="flex-1 truncate">
-                          {it.dishName}
-                          {it.unmapped && <span className="text-warn"> *</span>}
-                        </span>
-                        <span className={`font-semibold ${meta.text}`}>{meta.label}</span>
-                        <span className="w-20 shrink-0 text-right text-xs capitalize text-neutral-500">
-                          {it.stationId}
-                        </span>
-                      </div>
-                    );
-                  })}
+                {groupDishes(o.items).map((g) => {
+                  const meta = STATUS_META[g.status];
+                  return (
+                    <div key={g.key} className="flex items-center gap-2 text-sm">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dot}`} />
+                      <span className="flex-1 truncate">
+                        {g.count > 1 && <span className="font-black text-neutral-200">{g.count}× </span>}
+                        {g.dishName}
+                        {g.unmapped && <span className="text-warn"> *</span>}
+                      </span>
+                      <span className={`font-semibold ${meta.text}`}>{meta.label}</span>
+                      <span className="w-20 shrink-0 text-right text-xs capitalize text-neutral-500">
+                        {g.stationId}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Estimated time until the whole table is ready to serve. */}
