@@ -1,0 +1,170 @@
+// KDS datamodel (PROJECT.md "Datamodell"), in English. Postgres owns all state;
+// the screens are stateless. The event_log is append-only.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// A physical station with a screen (stone oven, grill, pasta, cold, bar).
+model Station {
+  id                     String      @id
+  name                   String
+  /// Concurrent cooking slots. Null for non-kitchen stations (the bar).
+  capacity               Int?
+  /// Which physical pad this station shows on.
+  screen                 String?
+  active                 Boolean     @default(true)
+  /// Bar/drinks — routed but excluded from kitchen scheduling.
+  outsideKitchenPlanning Boolean     @default(false)
+  dishes                 Dish[]
+  items                  OrderItem[]
+
+  @@map("stations")
+}
+
+/// A dish in the catalog. Resolved from config; grows as products appear.
+model Dish {
+  id              String      @id // normalized product key (dishId)
+  name            String
+  /// POS product group (varugrupp), when known.
+  productGroup    Int?
+  stationId       String
+  station         Station     @relation(fields: [stationId], references: [id])
+  prepSeconds     Int
+  canBatch        Boolean     @default(false)
+  maxBatch        Int         @default(1)
+  holdWarmSeconds Int         @default(0)
+  /// How this dish was resolved (config layer).
+  source          DishSource  @default(category)
+  items           OrderItem[]
+  batches         Batch[]
+
+  @@map("dishes")
+}
+
+/// A dining table. The sacred unit — everyone at the table is served together.
+model RestaurantTable {
+  id     String  @id @default(cuid())
+  number String  @unique
+  zone   String?
+  orders Order[]
+
+  @@map("tables")
+}
+
+/// An order (a "bong") from a table.
+model Order {
+  id              String           @id // e.g. onslip:<recordId>
+  tableId         String?
+  table           RestaurantTable? @relation(fields: [tableId], references: [id])
+  /// Denormalized table number as it arrived from the POS.
+  tableNumber     String
+  receivedAt      DateTime
+  deadlineAt      DateTime
+  /// Earliest serve time for preorders (null = serve as soon as ready).
+  serveEarliestAt DateTime?
+  status          OrderStatus      @default(ACTIVE)
+  priority        Int              @default(0)
+  completedAt     DateTime?
+  /// How many times this order was sent back to the kitchen (re-fired).
+  refiredCount    Int              @default(0)
+  createdAt       DateTime         @default(now())
+  items           OrderItem[]
+
+  @@index([status])
+  @@map("orders")
+}
+
+/// One dish instance on an order, with its state-machine status + timestamps.
+model OrderItem {
+  id           String     @id
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId       String
+  dish         Dish       @relation(fields: [dishId], references: [id])
+  stationId    String
+  station      Station    @relation(fields: [stationId], references: [id])
+  status       ItemStatus @default(WAITING)
+  /// Course number (gång) — 1 = starter, 2 = main, etc.
+  course       Int?
+  plannedStart DateTime?
+  plannedReady DateTime?
+  actualStart  DateTime?
+  actualReady  DateTime?
+  batchId      String?
+  batch        Batch?     @relation(fields: [batchId], references: [id])
+  comment      String?
+  /// True when the product fell through to the unmapped fail-safe.
+  unmapped     Boolean    @default(false)
+  events       EventLog[]
+
+  @@index([stationId, status])
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Several instances of the same dish cooked together (possibly across tables).
+model Batch {
+  id          String      @id @default(cuid())
+  dishId      String
+  dish        Dish        @relation(fields: [dishId], references: [id])
+  sharedStart DateTime
+  count       Int
+  items       OrderItem[]
+
+  @@map("batches")
+}
+
+/// Append-only audit trail of every state transition.
+model EventLog {
+  id          Int        @id @default(autoincrement())
+  orderItemId String?
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id])
+  type        String
+  at          DateTime   @default(now())
+  data        Json?
+
+  @@index([orderItemId])
+  @@index([at])
+  @@map("event_log")
+}
+
+/// Versioned config snapshots (live-reloaded; never mutated in place).
+model Config {
+  id        Int      @id @default(autoincrement())
+  version   Int      @unique
+  json      Json
+  changedBy String?
+  changedAt DateTime @default(now())
+
+  @@map("config")
+}
+
+enum ItemStatus {
+  WAITING
+  CALLED
+  STARTED
+  READY
+  SERVED
+  HELD
+  VOIDED
+}
+
+enum OrderStatus {
+  ACTIVE
+  COMPLETE
+  SERVED
+  CANCELLED
+}
+
+enum DishSource {
+  category
+  override
+  unmapped
+  learning
+}

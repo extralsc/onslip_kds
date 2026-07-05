@@ -1,12 +1,13 @@
 # Local development dependency for the KDS: just Postgres.
 #
 # The apps run on the host with `pnpm dev`; this only stands up the database.
-#   docker compose up -d --wait   # start postgres :5432
+#   docker compose up -d --wait   # start postgres on host :5433
 #   docker compose down           # stop (keeps data)
 #   docker compose down -v        # stop AND wipe the database
 #
+# Host port 5433 (not 5432) to avoid clashing with any local Postgres.
 # Point apps/api/.env at it:
-#   DATABASE_URL="postgresql://kds:kds@localhost:5432/kds"
+#   DATABASE_URL="postgresql://kds:kds@localhost:5433/kds"
 services:
   postgres:
     image: postgres:16
@@ -16,7 +17,7 @@ services:
       POSTGRES_PASSWORD: kds
       POSTGRES_DB: kds
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - kds-pgdata:/var/lib/postgresql/data
     healthcheck:

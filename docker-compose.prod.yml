@@ -1,0 +1,68 @@
+# Production stack for the restaurant's local server (mini-PC). Internet is never
+# a runtime requirement — everything runs on the LAN.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The pads open http://<server-ip>/ and pick a screen. Set Onslip credentials in
+# a .env next to this file (or the shell) to switch from fixture mode to live.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: kds
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kds}
+      POSTGRES_DB: kds
+    volumes:
+      - kds-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kds -d kds']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://kds:${POSTGRES_PASSWORD:-kds}@postgres:5432/kds
+      PORT: 8080
+      # Same-origin behind Caddy; * is a safe fallback on a trusted LAN.
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      ONSLIP_API_BASE: ${ONSLIP_API_BASE:-https://api.onslip360.com/v1/}
+      ONSLIP_REALM: ${ONSLIP_REALM:-}
+      ONSLIP_KEY_ID: ${ONSLIP_KEY_ID:-}
+      ONSLIP_KEY_SECRET: ${ONSLIP_KEY_SECRET:-}
+      ONSLIP_POLL_SECONDS: ${ONSLIP_POLL_SECONDS:-5}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  screens:
+    build:
+      context: .
+      dockerfile: apps/screens/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: '' # relative → same origin via Caddy
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - '80:80'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - kds-caddy:/data
+    depends_on:
+      - api
+      - screens
+    restart: unless-stopped
+
+volumes:
+  kds-pgdata:
+  kds-caddy:

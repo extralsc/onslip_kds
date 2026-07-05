@@ -1,0 +1,60 @@
+{
+  "restaurant": "Hamnmagasinet",
+  "pos": {
+    "provider": "onslip",
+    "orgNumber": "559193-1976",
+    "clients": ["0001", "0002"]
+  },
+  "rules": {
+    "maxWaitMinutes": 20,
+    "batchWindowMinutes": 4,
+    "maxGapMinutes": 3,
+    "tableWatch": {
+      "softAlarmMinutes": 25,
+      "hardAlarmMinutes": 40
+    },
+    "rushMode": {
+      "activateAtQueuedDishes": 25,
+      "raiseBatchWindowToMinutes": 6
+    }
+  },
+  "stations": [
+    { "id": "stoneoven", "name": "Stone oven", "capacity": 4, "screen": "pad-pizza" },
+    { "id": "grill", "name": "Grill", "capacity": 5, "screen": "pad-grill" },
+    { "id": "pasta", "name": "Pasta station", "capacity": 3, "screen": "pad-grill" },
+    { "id": "cold", "name": "Cold kitchen", "capacity": 4, "screen": "pad-cold" },
+    { "id": "bar", "name": "Bar", "outsideKitchenPlanning": true, "screen": "bar" }
+  ],
+  "categories": {
+    "11": { "name": "Pizzas", "station": "stoneoven", "prepMinutes": 5, "batch": false, "holdWarmMinutes": 5 },
+    "23": { "name": "Pizzas (special)", "station": "stoneoven", "prepMinutes": 6, "batch": false, "holdWarmMinutes": 5 },
+    "28": { "name": "Burgers", "station": "grill", "prepMinutes": 7, "batch": true, "maxBatch": 5, "holdWarmMinutes": 3 },
+    "10": { "name": "Hot dishes", "station": "pasta", "prepMinutes": 6, "batch": true, "maxBatch": 3, "holdWarmMinutes": 2 },
+    "12": { "name": "Salads", "station": "cold", "prepMinutes": 4, "batch": true, "maxBatch": 6, "holdWarmMinutes": 10 },
+    "9": { "name": "Starters/snacks", "station": "cold", "prepMinutes": 4, "batch": true, "maxBatch": 6, "holdWarmMinutes": 10 },
+    "13": { "name": "Kids menu", "station": "pasta", "prepMinutes": 5, "batch": true, "maxBatch": 4 },
+    "14": { "name": "Desserts", "station": "cold", "prepMinutes": 3, "batch": true, "maxBatch": 6 },
+    "3": { "name": "Cocktails", "station": "bar" },
+    "5": { "name": "Cider", "station": "bar" },
+    "15": { "name": "Beer", "station": "bar" },
+    "16": { "name": "Non-alcoholic", "station": "bar" },
+    "17": { "name": "Wine", "station": "bar" }
+  },
+  "productOverrides": {
+    "Fillet di manzo": { "station": "grill", "prepMinutes": 10, "holdWarmMinutes": 2 },
+    "Halstrad Lax": { "station": "grill", "prepMinutes": 8, "holdWarmMinutes": 2 },
+    "Barnburgare": { "station": "grill", "prepMinutes": 5 },
+    "Hamnmagasinets bruschetta": { "station": "stoneoven", "prepMinutes": 4 },
+    "Nötter": { "station": "cold", "prepMinutes": 1 },
+    "Oliver": { "station": "cold", "prepMinutes": 1 }
+  },
+  "unmapped": {
+    "fallbackStation": "grill",
+    "prepMinutes": 8,
+    "holdWarmMinutes": 2
+  },
+  "learningTimes": {
+    "active": true,
+    "note": "After each service, prepMinutes per product is nudged toward the median actual cook time (KDS stamps), weighted by load level. Propose the change; do not auto-apply."
+  }
+}
